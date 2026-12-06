@@ -410,6 +410,27 @@ function fuentePermitida(labelCrudo: unknown, urlCruda: unknown): FuenteInterna 
   }
 }
 
+/**
+ * Comprueba solo las cabeceras HTTP de un embed (sin descargar el cuerpo ni
+ * bytes de video) para evitar abrir de entrada un enlace 404/410 cuando hay
+ * otros servidores disponibles. Ante timeout o 403 se deja pasar al navegador.
+ */
+async function embedTioanimeDisponible(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { "User-Agent": UA },
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(3500),
+    });
+    void res.body?.cancel();
+    return res.status !== 404 && res.status !== 410;
+  } catch {
+    return true;
+  }
+}
+
 /** Obtiene de nuevo las fuentes publicadas para cada apertura del episodio. */
 export async function reproduccionTioanime(
   slug: string,
@@ -429,17 +450,28 @@ export async function reproduccionTioanime(
   const fuentes = jsonArrayAsignado<unknown[]>(html, "videos")
     .map((item) => fuentePermitida(item?.[0], item?.[1]))
     .filter((item): item is FuenteInterna => Boolean(item));
+  // Priorizamos VOE > Mega > YourUpload porque los nodos vidcache.net:8161 de
+  // YourUpload suelen colgarse en pantalla negra o devolver 404. Las tres
+  // fuentes siguen disponibles en el selector manual.
   const prioridades = new Map<FuenteEpisodioTioanime["id"], number>([
-    ["yourupload", 0],
+    ["voe", 0],
     ["mega", 1],
-    ["voe", 2],
+    ["yourupload", 2],
   ]);
   fuentes.sort((a, b) => (prioridades.get(a.id) ?? 9) - (prioridades.get(b.id) ?? 9));
   if (fuentes.length === 0) {
     throw new ErrorTioanime("TioAnime no devolvio YourUpload, Mega ni VOE para este episodio");
   }
 
-  const elegida = fuentes.find((fuente) => fuente.id === fuenteElegida) ?? fuentes[0];
+  let elegida = fuentes.find((fuente) => fuente.id === fuenteElegida) ?? fuentes[0];
+  if (!fuenteElegida && fuentes.length > 1) {
+    for (const candidata of fuentes) {
+      if (await embedTioanimeDisponible(candidata.url)) {
+        elegida = candidata;
+        break;
+      }
+    }
+  }
   const playback: ReproduccionTioanime["playback"] = { kind: "embed", url: elegida.url };
   const poster = absolutoSeguro(`/uploads/thumbs/${ficha.id}.jpg`, ["/uploads/thumbs/"]);
 

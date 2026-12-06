@@ -754,6 +754,46 @@ async function hlsDePlayer(playerUrl: string, referer: string): Promise<string> 
 }
 
 /**
+ * JKAnime suele codificar en base64 URLs con salto de línea final (especialmente
+ * en enlaces de Mega con fragmento #clave). Al pasarlo tal cual a /jkplayer/c1,
+ * ese \n rompe la clave del iframe. Si decodifica a una URL https válida con
+ * espacios/saltos sobrantes, la re-codificamos limpia.
+ */
+function limpiarRemoteBase64(remote: string): string {
+  try {
+    const decodificada = Buffer.from(remote, "base64").toString("utf8");
+    const limpia = decodificada.trim();
+    if (limpia && limpia !== decodificada && /^https:\/\//i.test(limpia)) {
+      return Buffer.from(limpia, "utf8").toString("base64");
+    }
+  } catch {
+    // Si no es base64 estándar se conserva tal cual vino de JKAnime.
+  }
+  return remote;
+}
+
+const PRIORIDAD_EMBED_JKANIME = [
+  "voe",
+  "streamwish",
+  "mega",
+  "filemoon",
+  "mp4upload",
+  "mixdrop",
+  "streamtape",
+  "doodstream",
+];
+
+function pesoRespaldoJkanime(fuente: FuenteInterna): number {
+  if (fuente.kind === "hls") return -1;
+  const nombre = fuente.label.trim().toLowerCase();
+  // Mediafire abre una página de descarga y no un reproductor embebido:
+  // queda al final para que nunca sea el respaldo automático si hay embeds reales.
+  if (nombre === "mediafire") return 999;
+  const idx = PRIORIDAD_EMBED_JKANIME.indexOf(nombre);
+  return idx === -1 ? 50 : idx;
+}
+
+/**
  * Reconstruye la reproducción publicada por JKAnime para un episodio.
  *
  * Las URLs son efímeras y solo se devuelven en esta respuesta; nunca se
@@ -786,7 +826,7 @@ export async function reproduccionJkanime(
     }
     if (fuente.kind === "embed" && fuente.remote && fuente.server) {
       const params = new URLSearchParams({
-        u: fuente.remote,
+        u: limpiarRemoteBase64(fuente.remote),
         s: fuente.server.toLowerCase(),
       });
       return {
@@ -801,7 +841,12 @@ export async function reproduccionJkanime(
   let ultimoError: unknown;
   const candidatas = sourceId
     ? [elegida]
-    : [elegida, ...fuentes.filter((fuente) => fuente.id !== elegida.id)];
+    : [
+        elegida,
+        ...fuentes
+          .filter((fuente) => fuente.id !== elegida.id)
+          .sort((a, b) => pesoRespaldoJkanime(a) - pesoRespaldoJkanime(b)),
+      ];
   for (const fuente of candidatas) {
     try {
       playback = await abrir(fuente);

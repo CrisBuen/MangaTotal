@@ -53,6 +53,44 @@ interface Reproduccion {
 
 const OCULTAR_CONTROLES_MS = 5000;
 const GUARDAR_CADA_SEGUNDOS = 10;
+const ESPERA_INICIAL_VIDEO_MS = 12_000;
+const PRIORIDAD_FAILOVER_EMBED = [
+  "voe",
+  "streamwish",
+  "mega",
+  "filemoon",
+  "vidhide",
+  "mp4upload",
+  "mixdrop",
+  "streamtape",
+  "doodstream",
+];
+
+function siguienteFuenteAlternativa(
+  sources: Fuente[],
+  fallidas: Set<string>
+): Fuente | null {
+  // Mediafire abre una página de descarga y no un reproductor embebido,
+  // así que se excluye del cambio automático (sigue disponible al clic manual).
+  const disponibles = sources.filter(
+    (item) => !fallidas.has(item.id) && item.label.trim().toLowerCase() !== "mediafire"
+  );
+  if (disponibles.length === 0) return null;
+
+  const siguienteNativa = disponibles.find((item) => item.kind !== "embed");
+  if (siguienteNativa) return siguienteNativa;
+
+  const embeds = disponibles.filter((item) => item.kind === "embed");
+  if (embeds.length > 0) {
+    embeds.sort((a, b) => {
+      const ia = PRIORIDAD_FAILOVER_EMBED.indexOf(a.label.trim().toLowerCase());
+      const ib = PRIORIDAD_FAILOVER_EMBED.indexOf(b.label.trim().toLowerCase());
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    return embeds[0];
+  }
+  return disponibles[0];
+}
 
 function reloj(segundos: number): string {
   if (!Number.isFinite(segundos) || segundos < 0) return "0:00";
@@ -167,6 +205,7 @@ export function ReproductorAnimeExterno({
   const lastSavedRef = useRef(0);
   const progresoListoRef = useRef(false);
   const cargaRef = useRef(0);
+  const fuentesFallidasRef = useRef<Set<string>>(new Set());
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastUiUpdateRef = useRef(0);
 
@@ -174,6 +213,7 @@ export function ReproductorAnimeExterno({
   const [loading, setLoading] = useState(true);
   const [mediaReady, setMediaReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [avisoFuente, setAvisoFuente] = useState<string | null>(null);
   const [startPosition, setStartPosition] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -294,9 +334,17 @@ export function ReproductorAnimeExterno({
   );
 
   useEffect(() => {
+    fuentesFallidasRef.current.clear();
+    setAvisoFuente(null);
     void cargar();
     return () => { cargaRef.current += 1; };
   }, [cargar]);
+
+  useEffect(() => {
+    if (!avisoFuente) return;
+    const timer = setTimeout(() => setAvisoFuente(null), 7000);
+    return () => clearTimeout(timer);
+  }, [avisoFuente]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -311,12 +359,40 @@ export function ReproductorAnimeExterno({
     setMediaReady(false);
     setPlaying(false);
     const carga = cargaRef.current;
-    let espera: ReturnType<typeof setTimeout> | null = setTimeout(() => {
-      setError(
-        "El reproductor no pudo abrir el video en 20 segundos. Código: media-timeout."
-      );
+
+    let falloProcesado = false;
+    const manejarFalloAntesDeIniciar = (mensaje: string) => {
+      if (carga !== cargaRef.current || falloProcesado) return;
+      falloProcesado = true;
+      terminarEspera();
+
+      // Si una fuente HLS falla o se bloquea antes de iniciar (por ejemplo,
+      // proveedores de internet que bloquean el CDN de Desu/Magi en JKAnime),
+      // probamos automáticamente el siguiente servidor disponible del episodio.
+      if (!progresoListoRef.current && source !== "hentaitv" && data.sources.length > 1) {
+        fuentesFallidasRef.current.add(data.selected_source);
+        const siguiente = siguienteFuenteAlternativa(data.sources, fuentesFallidasRef.current);
+        if (siguiente) {
+          const actualLabel =
+            data.sources.find((item) => item.id === data.selected_source)?.label ??
+            data.selected_source;
+          setAvisoFuente(
+            `${actualLabel} no respondió en tu red. Cambiando a ${siguiente.label}…`
+          );
+          void cargar(siguiente.id, currentRef.current);
+          return;
+        }
+      }
+
+      setError(mensaje);
       setControlsVisible(true);
-    }, 20_000);
+    };
+
+    let espera: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      manejarFalloAntesDeIniciar(
+        "El reproductor no pudo abrir el video a tiempo. Código: media-timeout."
+      );
+    }, ESPERA_INICIAL_VIDEO_MS);
 
     const terminarEspera = () => {
       if (!espera) return;
@@ -350,9 +426,7 @@ export function ReproductorAnimeExterno({
       void video.play().catch(() => setControlsVisible(true));
     };
     const errorNativo = () => {
-      terminarEspera();
-      setError("El dispositivo rechazó el video. Código: media-error.");
-      setControlsVisible(true);
+      manejarFalloAntesDeIniciar("El dispositivo rechazó el video. Código: media-error.");
     };
 
     // MANIFEST_PARSED puede llegar con duration=NaN/0: no significa que el
@@ -373,8 +447,12 @@ export function ReproductorAnimeExterno({
         enableWorker: false,
         lowLatencyMode: false,
         startPosition,
-        manifestLoadingTimeOut: 15_000,
+        manifestLoadingTimeOut: 10_000,
         manifestLoadingMaxRetry: 1,
+        levelLoadingTimeOut: 8_000,
+        levelLoadingMaxRetry: 1,
+        fragLoadingTimeOut: 8_000,
+        fragLoadingMaxRetry: 1,
         // HentaiTV publica muchas pistas VTT en el maestro, pero su reproductor
         // oficial las deja fuera del parser de hls.js. Hacer lo mismo evita que
         // una pista opcional inválida detenga un episodio que ya cargó bien.
@@ -436,11 +514,9 @@ export function ReproductorAnimeExterno({
         if (esSubtituloOpcionalHentaitv) return;
 
         if (details.fatal) {
-          terminarEspera();
-          setError(
+          manejarFalloAntesDeIniciar(
             `Esta fuente dejó de responder. Código: ${details.details || details.type}.`
           );
-          setControlsVisible(true);
         }
       });
       hls.attachMedia(video);
@@ -451,8 +527,7 @@ export function ReproductorAnimeExterno({
       video.src = data.playback.url;
       video.addEventListener("error", errorNativo, { once: true });
     } else {
-      terminarEspera();
-      setError("Este dispositivo no admite reproducción HLS.");
+      manejarFalloAntesDeIniciar("Este dispositivo no admite reproducción HLS.");
     }
 
     return () => {
@@ -472,7 +547,7 @@ export function ReproductorAnimeExterno({
       video.removeAttribute("src");
       video.load();
     };
-  }, [data, guardarProgreso, source, startPosition]);
+  }, [cargar, data, guardarProgreso, source, startPosition]);
 
   // Para reproductores embebidos (iframes en sandbox), registramos el tiempo
   // transcurrido mientras la pestaña está visible y sincronizamos periódicamente
@@ -578,16 +653,18 @@ export function ReproductorAnimeExterno({
     mostrarControles();
   };
 
-  const cambiarFuente = async (source: Fuente) => {
+  const cambiarFuente = async (nextSource: Fuente) => {
     if (!data) return;
-    if (source.id === data.selected_source) {
+    if (nextSource.id === data.selected_source) {
       if (androidPlayer) setSourcesVisible(false);
       return;
     }
+    fuentesFallidasRef.current.delete(nextSource.id);
+    setAvisoFuente(null);
     const position = currentRef.current;
     guardarProgreso(position, durationRef.current);
     if (androidPlayer) setSourcesVisible(false);
-    await cargar(source.id, position);
+    await cargar(nextSource.id, position);
     if (androidPlayer) {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       setControlsVisible(false);
@@ -695,6 +772,159 @@ export function ReproductorAnimeExterno({
   };
 
   const esNativo = data?.playback.kind === "hls" || data?.playback.kind === "mp4";
+  const esEmbed = data?.playback.kind === "embed";
+
+  const marcarVistoYSalir = async () => {
+    await Promise.race([
+      guardarProgreso(24 * 60, 24 * 60),
+      new Promise<void>((resolve) => setTimeout(resolve, 600)),
+    ]);
+    if (androidPlayer) await salirReproductorHorizontalAndroid();
+    else await salirPantallaCompleta();
+    navegarAtrasInteligente(router, `/explorar/${source}/${slug}`, { evitarLector: true });
+  };
+
+  if (esEmbed && data) {
+    return (
+      <div
+        className={`fixed inset-0 z-[100] flex h-[100dvh] w-[100dvw] flex-col overflow-hidden bg-black text-white ${
+          androidPlayer ? "android-anime-horizontal" : ""
+        }`}
+        data-od-id={`${source}-native-player`}
+      >
+        {/* En reproductores embebidos las barras van fuera del iframe (flex-col)
+            para no tapar los botones de play, volumen o pantalla completa del
+            servidor externo y mantener el selector de fuentes visible también en Android. */}
+        <div
+          className="relative z-40 shrink-0 border-b border-white/10 bg-black/95 px-3 pb-2 sm:px-6"
+          style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}
+        >
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={volver}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/20 bg-black/45 text-lg hover:border-line-strong"
+              aria-label="Volver a episodios"
+            >
+              ←
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-sm font-bold sm:text-lg">
+                {data.series_title}
+              </p>
+              <p className="truncate font-mono text-[11px] tracking-[0.06em] text-white/65">
+                {`Episodio ${data.episode_number} · ${data.sources.find((s) => s.id === data.selected_source)?.label ?? "Fuente"}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={alternarFullscreen}
+              className="min-h-10 rounded-md border border-white/20 bg-black/45 px-3 font-mono text-[11px] font-bold tracking-[0.1em] hover:border-line-strong"
+            >
+              {isFullscreen ? "Salir" : "Pantalla completa"}
+            </button>
+          </div>
+        </div>
+
+        <div className="relative min-h-0 flex-1 w-full bg-black">
+          {/* Omitimos el atributo sandbox porque proveedores como VOE
+              (loritrainingstate.com/blocked) y VidHide (morencius.com/sandboxed.html)
+              rechazan cualquier iframe con sandbox; los reproductores son provistos
+              directamente por cada fuente externa sin pasar video por Vercel ni R2. */}
+          <iframe
+            key={data.playback.url}
+            src={data.playback.url}
+            title={`${data.selected_source} · ${data.episode_title}`}
+            className="h-full w-full border-0"
+            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+            referrerPolicy="no-referrer"
+            allowFullScreen
+            onLoad={() => setMediaReady(true)}
+          />
+
+          {(loading || !mediaReady) && !error && (
+            <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-black/55">
+              <div className="text-center">
+                <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-white/25 border-t-accent" />
+                <p className="mt-4 font-mono text-[11px] font-bold tracking-[0.16em] text-white/70">
+                  Preparando episodio
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="relative z-40 shrink-0 border-t border-white/10 bg-black/95 px-3 pt-2 sm:px-6"
+          style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        >
+          {avisoFuente && !error && (
+            <div className="mb-2 rounded-md border border-accent/40 bg-accent/15 px-3 py-1.5 font-mono text-[11px] text-white/90">
+              {avisoFuente}
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400/35 bg-red-950/75 px-3 py-2 text-xs sm:text-sm">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const mismoEpisodio = data.slug === slug && data.episode_number === episode;
+                  void cargar(mismoEpisodio ? data.selected_source : undefined, mismoEpisodio ? currentRef.current : undefined);
+                }}
+                className="font-mono text-[11px] font-bold text-white underline"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-[11px] tabular-nums text-white/75">
+              Tiempo en reproducción: {reloj(currentTime)}
+            </span>
+            <button
+              type="button"
+              onClick={() => void marcarVistoYSalir()}
+              className="rounded border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-[11px] font-bold text-white/90 hover:border-line-strong hover:bg-white/20"
+              title="Marcar este episodio como terminado"
+            >
+              ✓ Marcar visto
+            </button>
+          </div>
+
+          {source !== "hentaitv" && data.sources.length > 1 && (
+            <div className="mt-2 border-t border-white/10 pt-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <span className="shrink-0 font-mono text-[11px] font-bold tracking-[0.06em] text-white/45">
+                  Fuentes
+                </span>
+                {data.sources.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => void cambiarFuente(item)}
+                    className={`min-h-9 shrink-0 rounded-md border px-3.5 font-mono text-[11px] font-bold tracking-[0.08em] transition ${
+                      item.id === data.selected_source
+                        ? "border-accent bg-accent text-black"
+                        : "border-white/20 bg-white/5 text-white hover:border-line-strong"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <p className="mt-1 font-mono text-[10px] tracking-[0.08em] text-white/40">
+            Reproducción provista por {sourceName} · MangaTotal no aloja el video
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -796,20 +1026,6 @@ export function ReproductorAnimeExterno({
             </span>
           </div>
         )}
-
-        {data?.playback.kind === "embed" && (
-          <iframe
-            key={data.playback.url}
-            src={data.playback.url}
-            title={`${data.selected_source} · ${data.episode_title}`}
-            className="h-full w-full border-0"
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-            sandbox="allow-same-origin allow-scripts allow-forms allow-presentation allow-downloads"
-            referrerPolicy="no-referrer"
-            allowFullScreen
-            onLoad={() => setMediaReady(true)}
-          />
-        )}
       </div>
 
       {(loading || !mediaReady) && !error && (
@@ -879,6 +1095,12 @@ export function ReproductorAnimeExterno({
         style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         onClick={(event) => event.stopPropagation()}
       >
+        {avisoFuente && !error && (
+          <div className="mb-3 rounded-md border border-accent/40 bg-accent/15 px-4 py-2 font-mono text-[11px] text-white/90">
+            {avisoFuente}
+          </div>
+        )}
+
         {error && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400/35 bg-red-950/75 px-4 py-3 text-sm">
             <span>{error}</span>
@@ -886,35 +1108,14 @@ export function ReproductorAnimeExterno({
               type="button"
               onClick={() => {
                 const mismoEpisodio = data?.slug === slug && data?.episode_number === episode;
+                if (mismoEpisodio && data?.selected_source) {
+                  fuentesFallidasRef.current.delete(data.selected_source);
+                }
                 void cargar(mismoEpisodio ? data?.selected_source : undefined, mismoEpisodio ? currentRef.current : undefined);
               }}
               className="font-mono text-[11px] font-bold text-white underline"
             >
               Reintentar
-            </button>
-          </div>
-        )}
-
-        {!esNativo && (
-          <div className="flex items-center justify-between gap-3 pb-1">
-            <span className="font-mono text-[11px] tabular-nums text-white/75">
-              Tiempo en reproducción: {reloj(currentTime)}
-            </span>
-            <button
-              type="button"
-              onClick={async () => {
-                await Promise.race([
-                  guardarProgreso(24 * 60, 24 * 60),
-                  new Promise<void>((resolve) => setTimeout(resolve, 600)),
-                ]);
-                if (androidPlayer) await salirReproductorHorizontalAndroid();
-                else await salirPantallaCompleta();
-                navegarAtrasInteligente(router, `/explorar/${source}/${slug}`, { evitarLector: true });
-              }}
-              className="rounded border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-[11px] font-bold text-white/90 hover:border-line-strong hover:bg-white/20"
-              title="Marcar este episodio como terminado"
-            >
-              ✓ Marcar visto
             </button>
           </div>
         )}
