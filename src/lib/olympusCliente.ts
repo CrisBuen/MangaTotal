@@ -98,6 +98,79 @@ function parsearNovedadesNuxt(html: string, page: number): {
   };
 }
 
+function normalizarTexto(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function mapearSerieNativa(item: Record<string, unknown>): SerieOlympus {
+  const tipo = String(item.type || "comic");
+  const slug = String(item.slug ?? "");
+  return {
+    id: Number(item.id),
+    slug,
+    title: String(item.name ?? ""),
+    cover_url: typeof item.cover === "string" ? item.cover : null,
+    status:
+      item.status && typeof item.status === "object"
+        ? String((item.status as Record<string, unknown>).name ?? "")
+        : null,
+    chapter_count: typeof item.chapter_count === "number" ? item.chapter_count : null,
+    type: tipo,
+    url_original: `${OLYMPUS_WEB}/series/${tipo}-${slug}`,
+  };
+}
+
+const indiceFiltradoNativoCache = new Map<string, { items: SerieOlympus[]; expiresAt: number }>();
+
+/**
+ * Recorre todas las páginas del subconjunto filtrado (género/estado/tipo) cuando
+ * se combina una búsqueda por texto con filtros que `/api/series/list` no trae.
+ */
+async function obtenerIndiceFiltradoNativo(filtros: FiltrosOlympus): Promise<SerieOlympus[]> {
+  const clave = `${filtros.genero ?? ""}:${filtros.estado ?? ""}:${filtros.tipo ?? ""}`;
+  const ahora = Date.now();
+  const guardado = indiceFiltradoNativoCache.get(clave);
+  if (guardado && guardado.expiresAt > ahora) return guardado.items;
+
+  const armarUrl = (p: number) => {
+    const qs = new URLSearchParams({ page: String(p) });
+    if (filtros.genero) qs.set("genres", String(filtros.genero));
+    if (filtros.estado) qs.set("status", String(filtros.estado));
+    if (filtros.tipo) qs.set("type", filtros.tipo);
+    return `${OLYMPUS_WEB}/api/series?${qs.toString()}`;
+  };
+
+  type RespPagina = {
+    data: { series: { last_page: number; data: Record<string, unknown>[] } };
+  };
+
+  const primera = await traerJson<RespPagina>(armarUrl(1));
+  const todas: SerieOlympus[] = (primera.data?.series?.data ?? []).map(mapearSerieNativa);
+  const totalPaginas = Math.max(1, primera.data?.series?.last_page ?? 1);
+
+  if (totalPaginas > 1) {
+    const LOTE = 6;
+    for (let desde = 2; desde <= totalPaginas; desde += LOTE) {
+      const lote = [];
+      for (let p = desde; p < desde + LOTE && p <= totalPaginas; p++) {
+        lote.push(traerJson<RespPagina>(armarUrl(p)).catch(() => null));
+      }
+      const resultados = await Promise.all(lote);
+      for (const r of resultados) {
+        if (!r?.data?.series?.data) continue;
+        todas.push(...r.data.series.data.map(mapearSerieNativa));
+      }
+    }
+  }
+
+  indiceFiltradoNativoCache.set(clave, { items: todas, expiresAt: ahora + 15 * 60_000 });
+  return todas;
+}
+
 /** Consulta directa mediante el puente nativo de Android o Windows PC. */
 async function catalogoNativoDirecto(
   page: number,
@@ -118,6 +191,46 @@ async function catalogoNativoDirecto(
     }
   }
 
+  // La API /api/series de Olympus ignora el texto buscado y solo devuelve 15 series
+  // ordenadas A-Z por página. Para buscar en todo el catálogo se usa /api/series/list
+  // (una sola petición cacheada 15 min) o las páginas del subconjunto cuando hay género/estado.
+  if (filtros.q?.trim()) {
+    const qNorm = normalizarTexto(filtros.q);
+    let candidatas: SerieOlympus[];
+    if (!filtros.genero && !filtros.estado) {
+      const indice = await obtenerIndiceSeriesNativo();
+      candidatas = indice
+        .filter((item) => !filtros.tipo || item.type === filtros.tipo)
+        .map((item) => ({
+          id: Number(item.id),
+          slug: String(item.slug ?? ""),
+          title: String(item.name ?? ""),
+          cover_url: typeof item.cover === "string" ? item.cover : null,
+          status: null,
+          chapter_count: null,
+          type: String(item.type || "comic"),
+          url_original: `${OLYMPUS_WEB}/series/${item.type || "comic"}-${item.slug}`,
+        }));
+    } else {
+      candidatas = await obtenerIndiceFiltradoNativo(filtros);
+    }
+
+    const coincidencias = candidatas
+      .filter((item) => normalizarTexto(item.title).includes(qNorm))
+      .sort((a, b) => a.title.localeCompare(b.title, "es"));
+
+    const porPagina = 24;
+    const lastPage = Math.max(1, Math.ceil(coincidencias.length / porPagina));
+    const paginaActual = Math.min(Math.max(1, page), lastPage);
+    const inicio = (paginaActual - 1) * porPagina;
+    return {
+      series: coincidencias.slice(inicio, inicio + porPagina),
+      page: paginaActual,
+      last_page: lastPage,
+      total: coincidencias.length,
+    };
+  }
+
   const qs = new URLSearchParams({ page: String(page) });
   if (filtros.genero) qs.set("genres", String(filtros.genero));
   if (filtros.estado) qs.set("status", String(filtros.estado));
@@ -135,26 +248,7 @@ async function catalogoNativoDirecto(
   }>(`${OLYMPUS_WEB}/api/series?${qs.toString()}`);
 
   const s = res.data.series;
-  let series: SerieOlympus[] = (s.data ?? []).map((item) => ({
-    id: Number(item.id),
-    slug: String(item.slug ?? ""),
-    title: String(item.name ?? ""),
-    cover_url: typeof item.cover === "string" ? item.cover : null,
-    status:
-      item.status && typeof item.status === "object"
-        ? String((item.status as Record<string, unknown>).name ?? "")
-        : null,
-    chapter_count: typeof item.chapter_count === "number" ? item.chapter_count : null,
-    type: String(item.type || "comic"),
-    url_original: `${OLYMPUS_WEB}/series/${item.type || "comic"}-${item.slug}`,
-  }));
-
-  if (filtros.q?.trim()) {
-    const qNorm = filtros.q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    series = series.filter((item) =>
-      item.title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(qNorm)
-    );
-  }
+  const series: SerieOlympus[] = (s.data ?? []).map(mapearSerieNativa);
 
   return {
     series,
@@ -164,16 +258,21 @@ async function catalogoNativoDirecto(
   };
 }
 
-let catalogoListCache: { data: { id: number; slug: string; type: string; name?: string }[]; expiresAt: number } | null = null;
+let catalogoListCache: {
+  data: { id: number; slug: string; type: string; name?: string; cover?: string | null }[];
+  expiresAt: number;
+} | null = null;
 
-async function obtenerIndiceSeriesNativo(): Promise<{ id: number; slug: string; type: string; name?: string }[]> {
+async function obtenerIndiceSeriesNativo(): Promise<
+  { id: number; slug: string; type: string; name?: string; cover?: string | null }[]
+> {
   const ahora = Date.now();
   if (catalogoListCache && catalogoListCache.expiresAt > ahora) {
     return catalogoListCache.data;
   }
-  const res = await traerJson<{ data: { id: number; slug: string; type: string; name?: string }[] }>(
-    `${OLYMPUS_WEB}/api/series/list`
-  );
+  const res = await traerJson<{
+    data: { id: number; slug: string; type: string; name?: string; cover?: string | null }[];
+  }>(`${OLYMPUS_WEB}/api/series/list`);
   const data = Array.isArray(res?.data) ? res.data : [];
   catalogoListCache = { data, expiresAt: ahora + 15 * 60_000 };
   return data;

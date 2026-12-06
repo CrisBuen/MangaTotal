@@ -202,6 +202,28 @@ export async function catalogo(page: number, filtros: FiltrosOlympus = {}) {
     return { series: home.populares, page: 1, last_page: 1, total: home.populares.length };
   }
 
+  // Búsqueda por texto sin género/estado ni orden por métricas: /api/series/list
+  // trae el catálogo completo en una sola petición en vez de 60+ páginas.
+  const ordenPorMetricas =
+    filtros.orden === "vistas" || filtros.orden === "populares" || filtros.orden === "capitulos";
+  if (filtros.q?.trim() && !filtros.genero && !filtros.estado && !ordenPorMetricas) {
+    const lista = await listaCompleta();
+    const buscado = normalizar(filtros.q);
+    const filtradas = lista
+      .filter((s) => !filtros.tipo || s.type === filtros.tipo)
+      .map(serieResumen)
+      .filter((s) => normalizar(s.title).includes(buscado))
+      .sort((a, b) => a.title.localeCompare(b.title, "es"));
+    const porPagina = 24;
+    const inicio = (page - 1) * porPagina;
+    return {
+      series: filtradas.slice(inicio, inicio + porPagina),
+      page,
+      last_page: Math.max(1, Math.ceil(filtradas.length / porPagina)),
+      total: filtradas.length,
+    };
+  }
+
   const necesitaIndice = Boolean(filtros.q) || (filtros.orden && filtros.orden !== "az");
 
   if (necesitaIndice) {
