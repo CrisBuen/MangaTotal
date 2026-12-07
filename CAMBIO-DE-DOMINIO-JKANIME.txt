@@ -1,7 +1,7 @@
 Jkanime — contrato de la integración animada
 ================================================
 
-ESTADO AL 29 DE AGOSTO DE 2026
+ESTADO ACTUALIZADO AL 06 DE DICIEMBRE DE 2026
 
 Dominio: https://jkanime.net
 CDN de portadas y miniaturas: https://cdn.jkdesa.com
@@ -24,8 +24,10 @@ QUÉ HACE MANGATOTAL
 
        https://jkanime.net/<slug>/<episodio>/
 
-4. Desu y Magi pasan por los endpoints /jkplayer/um y /jkplayer/umv de
-   JKAnime. Esos endpoints entregan un manifiesto HLS firmado y temporal.
+4. Tengu, Desu y Magi pasan por los endpoints /jkplayer/um y /jkplayer/umv de
+   JKAnime (/jkplayer/jk «Desuka» se omite deliberadamente en fuentesDeEpisodio
+   porque entrega un MP4 ligado a IP que rechaza incrustación externa). Esos
+   endpoints entregan un manifiesto HLS firmado y temporal.
    La API consume esa firma inmediatamente, vuelve absolutas las direcciones
    y publica el manifiesto mediante una respuesta autenticada, privada y sin
    caché del mismo dominio de MangaTotal. No usar una URL blob: los WebView de
@@ -33,13 +35,24 @@ QUÉ HACE MANGATOTAL
    válido. Los segmentos siguen viajando directamente del CDN al usuario:
    MangaTotal no retransmite video. El <video> + hls.js permite pausa, seek,
    pantalla completa y recordar el segundo exacto.
+   Cuando Tengu está disponible (`reproduccionJkanime`), se prioriza sobre Desu
+   y Magi; si `Desu` o `Magi` (`nika.playmudos.com`) fallan al iniciar o el ISP
+   aborta la red (HTTP status 0), `JkanimePlayer.tsx` conmuta automáticamente
+   sin esperar 20 segundos a la siguiente fuente disponible (Tengu o el mejor
+   embed: VOE > Streamwish > Mega > Mp4upload > Mixdrop > Streamtape >
+   Filemoon > Doodstream; Mediafire queda fuera del failover automático). Al
+   pulsar Desu o Magi manualmente y fallar la red, muestra un aviso con botón
+   rápido «Abrir VOE».
    En Chromium, WebView2 y Android se elige hls.js antes de consultar
    canPlayType(): esos motores pueden responder "maybe" para HLS aunque su
    reproducción nativa termine en media-error. HLS nativo queda como respaldo
    para Safari/iOS cuando MediaSource no está disponible.
-5. Las demás fuentes aparecen en la misma barra nativa, pero conservan el
-   wrapper oficial /jkplayer/c1 de JKAnime dentro de un iframe aislado. El
-   sandbox no permite popups ni sacar al usuario de MangaTotal.
+5. Las demás fuentes aparecen en la misma barra, normalizando los `remote`
+   base64 con saltos de línea mediante `limpiarRemoteBase64`, y muestran el
+   wrapper oficial `/jkplayer/c1` de JKAnime en un `<iframe>` sin `sandbox`
+   restrictivo (hosts actuales como VOE o VidHide dejan de cargar si el iframe
+   tiene `sandbox`). El encabezado y la barra de fuentes se disponen fuera del
+   área del iframe (`flex-col`) con acceso al enlace original si hace falta.
 
 El manifiesto HLS solo vive en la respuesta privada de la API y en el
 reproductor mientras se mira el episodio. No se guarda ni se cachea. MangaTotal
@@ -165,8 +178,8 @@ SI CAMBIA EL DOMINIO O EL HTML
    manifiesto como en sus segmentos.
 5. Verificar en web, Windows y Android: autoplay o botón de play, pausa,
    seek, pantalla completa, selector de fuentes, reanudación y salida.
-6. Comprobar al menos una alternativa /jkplayer/c1 y confirmar que el sandbox
-   bloquea popups y navegación superior.
+6. Comprobar al menos una alternativa /jkplayer/c1 (ej. VOE o Streamwish) y
+   confirmar que carga en el iframe junto a la barra de fuentes y temporizador.
 7. Si JKAnime cambia /jkplayer o agrega protecciones, hablar con ellos y
    acordar el nuevo método. No saltarse la protección.
 

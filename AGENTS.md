@@ -32,6 +32,15 @@ hueco de proporción fija se desbordan y se pisan entre sí. Se ve como páginas
 mal cortadas y no salta en pruebas rápidas, solo en capítulos largos.
 **Simplificarlo reintroduce el bug.**
 
+### `src/components/fuentes/ImagenFuente.tsx`
+En el `useEffect` de descarga nativa se usa `loadingRef` y se deja `loading`
+fuera de las dependencias **a propósito**. Al scrollear en un capítulo, las
+páginas alternan entre `loading="eager"` y `"lazy"`: meter `loading` en el
+array de dependencias dispara el `cleanup`, revoca el `URL.createObjectURL`
+ya pintado y hace que las páginas parpadeen en negro. Además normaliza al vuelo
+las URLs heredadas de `direct-new-catha.catharsisfood.com/assets/` hacia
+`newcatharsis.dig-it.info/assets/`.
+
 ### `LC_HABILITADA` en `src/lib/leercapitulo.ts`
 Parece una bandera olvidada. Es el interruptor de la fuente: hoy está en
 `true`, y ponerlo en `false` la oculta de Explorar sin tocar nada más. Es la
@@ -155,10 +164,14 @@ nombres ni los enlaces a sus páginas.
 ```bash
 npx tsc --noEmit -p tsconfig.json   # tipos
 npx next build                       # compilación real
+node --test scripts/verificar-navegacion-mihon.cjs  # invariantes, lector y navegación
 ```
 
-No hay suite de tests. Un cambio en el lector o en una fuente **se comprueba
-abriendo un capítulo de verdad**, no solo compilando.
+Existen scripts puntuales de verificación y QA en `scripts/` (`verificar-*.cjs`
+y `qa-*.cjs`, varios con Chromium/Edge headless usando `.next/` compilado). Aun
+así, no cubren todos los casos de red ni todos los CDN externos: un cambio en
+el lector o en una fuente **se sigue comprobando abriendo un capítulo o
+episodio real**, no solo compilando.
 
 ---
 

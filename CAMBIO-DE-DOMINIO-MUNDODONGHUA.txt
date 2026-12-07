@@ -19,15 +19,25 @@ QUÉ USA MANGATOTAL
   /donghua/{slug}. De su HTML se extraen título, portada, sinopsis, géneros, estado y la lista de episodios /ver/{slug}/{numero}.
 - Episodio:
   /ver/{slug}/{episodio}.
-  Desempaqueta los bloques empaquetados con Dean Edwards Packer:
-  eval(function(p,a,c,k,e,d)...)
-  para extraer los reproductores oficiales: VOE, Filemoon (bysekoze.com), VidHide y StreamWish (embedwish.com).
+  Desempaqueta los bloques Dean Edwards (`eval(function(p,a,c,k,e,d)...)`,
+  incluidas las variantes de VidHide y StreamWish sin cola `,0,{}`) mediante
+  sustitución pura de tokens en `desempaquetarDeanEdwards` (sin `eval` ni
+  `new Function`) para extraer los hosts permitidos: VOE (`voe.sx`),
+  StreamWish (`embedwish.com`, `streamwish.*`, `hgcloud.to`), VidHide
+  (`morencius.com`, `vidhide*.*`) y Filemoon (`bysekoze.com`, `filemoon.*`).
 - Prioridad de servidores:
-  VOE > Filemoon > VidHide > StreamWish.
-  Todas las fuentes se ejecutan dentro de un iframe aislado con sandbox estricto:
-  sandbox="allow-same-origin allow-scripts allow-forms allow-presentation allow-downloads"
-  (omitiendo intencionalmente allow-popups y allow-top-navigation).
-  Esto bloquea las ventanas emergentes, redirecciones y descargas no deseadas de los hosts externos, garantizando una reproducción fluida sin trabas ni congelamiento.
+  VOE > StreamWish > VidHide > Filemoon.
+  Se entregan sus URLs remotas directas (sin pasar bytes por Vercel ni usar el
+  antiguo proxy de embed) en un `<iframe>` sin atributo `sandbox`, separado
+  del encabezado y barra de controles para que hosts como VOE/VidHide carguen
+  correctamente.
+- Comprobación en vivo (`embedRemotoDisponible` en paralelo, 0 bytes de video):
+  · Descarta HTTP >= 400 o HTML 200 con aviso de archivo borrado/expirado.
+  · En VidHide y StreamWish verifica también las cabeceras del manifiesto
+    (`hls4 || hls3 || hls2`) para detectar CDNs caídos antes de congelar en 0s.
+  · Marca Filemoon (`bysekoze.com`) como `unavailable` mientras restrinja el
+    embedding por dominio externo.
+  Si ningún servidor está activo, expone `aviso` y enlace a `url_original`.
 
 SEGUIMIENTO DE MINUTOS EXACTOS Y BIBLIOTECA
 -------------------------------------------

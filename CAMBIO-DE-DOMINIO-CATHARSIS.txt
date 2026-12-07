@@ -104,9 +104,12 @@ SI DEJA DE ANDAR: QUÉ MIRAR PRIMERO
    curl -H "System: catharsis" -H "X-FK-Sistema: 3" "https://newcatharsis.dig-it.info/api/mangas?limit=10"
    -> Si no responde 200, verificar si cambiaron de subdominio o encabezado System.
 
-2. Probar el endpoint del sistema:
-   curl -H "System: catharsis" -H "X-FK-Sistema: 3" "https://newcatharsis.dig-it.info/api/system"
-   -> Debe devolver la configuración de Cap (endpoint del challenge, sitekey, etc.).
+2. Comprobar estado actual de v3:
+   Desde el 25/11/2026 `/api/mangas/reader-pass` y `/api/mangas/{id}/{capNum}`
+   devuelven 404 tras el paso a Turnstile + puerta de anuncios + DRM WASM,
+   por lo que MangaTotal muestra fichas/portadas (`/assets/{uuid}`) y enlaza al
+   capítulo oficial sin ejecutar `solveCap`. Si vuelven a habilitar acceso de
+   partner, probar `/api/system` con `System: catharsis` y `X-FK-Sistema: 3`.
 
 3. Probar el mapeo de Directus:
    curl "https://direct-new-catha.catharsisfood.com/folders?limit=1"

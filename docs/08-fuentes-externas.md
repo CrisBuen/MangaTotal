@@ -30,8 +30,8 @@ republiquen.
 | **MangaDex** | `api.mangadex.org` | API pública, desde el servidor | ✅ |
 | **Olympus** | `olympusxyz.com` | API propia y respaldo por web, desde el servidor | ✅ |
 | **ZonaTMO** | `zonatmo.net` | API interna, desde el servidor | ✅ |
-| **Ikigai** | `visorikigai.gettocaboca.com` | **Puente nativo**: bloquea servidores | ✅ solo apps |
-| **Catharsis World** | `newcatharsis.dig-it.info` | Su almacén Directus, desde el servidor | ✅ |
+| **Ikigai** | `visualikigai.cmpunjabrashancard.pk` | **Puente nativo**: bloquea servidores; visor Qwik | ✅ solo apps |
+| **Catharsis World** | `newcatharsis.dig-it.info` | API v3 + portadas `/assets/{uuid}`; capítulos con enlace directo al sitio | ✅ (fichas) |
 | **LeerCapítulo** | `www.leercapitulo.co` | HTML + desbarajado propio, desde el servidor | ✅ |
 | **E-Hentai** | `e-hentai.org` | API JSON `gdata` + red Hath (+18 opcional) | ✅ |
 | **Hitomi.la** | `hitomi.la` | Índices binarios `.nozomi` + WebP distribuido (+18 opcional) | ✅ |
@@ -40,9 +40,10 @@ republiquen.
 
 | Fuente | Dominio | Cómo se reproduce | Estado |
 |---|---|---|---|
-| **JKAnime** | `jkanime.net` | Directorio y episodios desde servidor; reproductor nativo | ✅ |
-| **TioAnime** | `tioanime.com` | Catálogo y fuentes de video integradas | ✅ |
-| **HentaiTV** | `hentaitv.com` | Directorio y reproducción anime (+18 opcional) | ✅ |
+| **JKAnime** | `jkanime.net` | Directorio y episodios desde servidor (`gru1`); HLS nativo o embed oficial | ✅ |
+| **TioAnime** | `tioanime.com` | Catálogo y embeds verificados (`VOE`, `Mega`, `YourUpload`) | ✅ |
+| **MundoDonghua** | `www.mundodonghua.com` | Catálogo y embeds verificados (`VOE`, `StreamWish`, `VidHide`, `Filemoon`) | ✅ |
+| **HentaiTV** | `hentaila.tv` | Directorio WP y reproducción HLS con subtítulos (+18 opcional) | ✅ |
 
 ## 8.3 El contrato: qué expone cada fuente
 
@@ -85,7 +86,12 @@ idiomas y con varias versiones del mismo capítulo (distintos grupos), por eso
 su ficha muestra un selector de versiones.
 
 ### Olympus Scanlation
-API propia en `panel.olympusxyz.com`. Directa.
+API propia en `olympusxyz.com` (antes también `panel.olympusxyz.com`,
+actualmente sin DNS). En el servidor (`olympus.ts`) usa caché de catálogo y
+`/api/series/list` para búsquedas sin pasar por 60+ páginas; en las apps usa
+además `olympusCliente.ts` por puente nativo cuando hace falta y entrega
+imágenes desde `media.imagesolymp.xyz` / `up.swordflake.com`. Detalle en
+`CAMBIO-DE-DOMINIO-OLYMPUS.txt`.
 
 ### ZonaTMO
 API interna que se dedujo de su bundle. Dos trampas conocidas:
@@ -105,27 +111,18 @@ Bloquea a los servidores. **Solo funciona en las apps**, por el puente
 nativo. En la web la pestaña ni siquiera aparece.
 
 ### Catharsis World
-La más interesante. Su web es imposible de leer con un programa: Cloudflare
-responde 403 a todo, y su lector dibuja las páginas en un `<canvas>`, así que
-en el documento no queda ninguna dirección de imagen.
+Históricamente sirvió fichas y páginas desde Directus
+(`direct-new-catha.catharsisfood.com`) y luego migró a su API REST **v3** en
+`newcatharsis.dig-it.info`. Desde el **25/11/2026**:
 
-Pero guardan todo en un **Directus** que sí contesta a cualquiera, con las
-series, capítulos y páginas en carpetas:
-
-```
-"Mangas" ── carpeta por serie ── carpeta por capítulo ── un archivo por página
-```
-
-El título de cada archivo dice a qué pertenece. Por eso Catharsis funciona
-también en la web, sin verificación de por medio.
-
-Dos cosas que hay que respetar:
-
-- **Las páginas llegan desordenadas.** Se ordenan por el número que traen en
-  el título (`Tira 7`). Nunca confiar en el orden en que vienen.
-- **Su almacén sabe redimensionar**: `?width=320&quality=72&format=webp`. El
-  catálogo pide portadas chicas (35 KB en vez de 85). Eso está puesto para
-  que ande en una conexión mala; no quitarlo.
+- Directus respondió `401`, así que las portadas se sirven públicamente desde
+  `https://newcatharsis.dig-it.info/assets/{uuid}` (reescribiendo al vuelo
+  las URLs heredadas en `ImagenFuente.tsx` y `catharsis.ts` sin tocar la BD).
+- Su lector web pasó a estar detrás de Cloudflare Turnstile, puerta de anuncios y
+  DRM WebAssembly, cerrando `reader-pass` y `/api/mangas/{id}/{capNum}` con
+  404. Para no desperdiciar CPU de Vercel, las fichas conservan portadas y
+  capítulos y enlazan directo al capítulo oficial en Catharsis World (más botón
+  de **Migrar obra**) hasta contar con acceso oficial de partner.
 
 Detalle en `CAMBIO-DE-DOMINIO-CATHARSIS.txt`.
 
@@ -159,30 +156,44 @@ No lo borres ni lo vuelvas a conectar.
 
 Todo el detalle en `CAMBIO-DE-DOMINIO-LEERCAPITULO.txt`.
 
-### JKAnime — reproductor nativo, URLs efímeras
+### Fuentes de anime — reproductor nativo y URLs efímeras
 
-Es una fuente animada y por eso su contrato es distinto. `src/lib/jkanime.ts`
-lee el directorio, la ficha, los episodios y el selector que JKAnime publica.
-Desu/Magi se reproducen como HLS temporal en el video nativo de MangaTotal.
-Las demás fuentes usan el wrapper oficial `/jkplayer/c1` dentro de un sandbox
-sin popups.
+- **JKAnime (`src/lib/jkanime.ts`)**: `Tengu`, `Desu` y `Magi` pasan por
+  `/jkplayer/*` como HLS temporal en `<video>` + `hls.js` (`Desuka` se omite
+  porque su MP4 está atado a IP y rechaza incrustación externa). Las alternativas
+  usan el wrapper oficial `/jkplayer/c1` sin `sandbox` restrictivo (muchos
+  hosts actuales como `VOE` se bloquean con `sandbox`), priorizando `VOE` →
+  `Streamwish` → `Mega` → ... si `Tengu`/`Desu`/`Magi` no responden o el ISP
+  bloquea `nika.playmudos.com`. Sus rutas de API están fijadas en la región
+  `gru1` en `vercel.json`.
+- **TioAnime (`src/lib/tioanime.ts`)**: catálogo, ficha y embeds con lista
+  cerrada (`VOE`, `Mega`, `YourUpload`) y verificación previa (HTTP 404,
+  eliminación `[-6]` en la API de Mega y `HEAD` al video real de YourUpload)
+  para evitar pantallas negras.
+- **MundoDonghua (`src/lib/mundodonghua.ts`)**: catálogo y fichas por HTML;
+  desempaqueta scripts Dean Edwards mediante sustitución pura de tokens (sin
+  `eval` ni `new Function`) y verifica `VOE`, `StreamWish`, `VidHide` (incluidas
+  cabeceras del `.m3u8`) y `Filemoon` (marcado no disponible en embed externo).
+- **HentaiTV (`src/lib/hentaitv.ts`)**: catálogo WP y streams HLS con pistas de
+  calidad y subtítulos filtrados (+18 opcional).
 
-**Nunca guardar ni retransmitir esas URLs, y nunca extraer el stream final de
-los hosts alternativos.** El permiso y las fronteras técnicas completas están
-en `CAMBIO-DE-DOMINIO-JKANIME.txt`.
+**Nunca guardar ni retransmitir manifiestos, segmentos ni URLs remotas.** Los
+detalles completos están en `CAMBIO-DE-DOMINIO-JKANIME.txt`,
+`CAMBIO-DE-DOMINIO-TIOANIME.txt`, `CAMBIO-DE-DOMINIO-MUNDODONGHUA.txt` y
+`CAMBIO-DE-DOMINIO-HENTAITV.txt`.
 
 ## 8.6 Agregar una fuente nueva: la lista
 
 1. **Confirmar el permiso por escrito.** Sin eso no se sigue.
 2. `src/lib/<fuente>.ts` con `catalogo`, `serie` y `paginas`.
-3. Si necesita puente nativo, sumar su dominio **en los dos**:
-   - `desktop/src-tauri/src/main.rs` → `PERMITIDOS`
-   - `mobile/patches/FuentesPlugin.java` → `PERMITIDOS`
-4. Sumar la fuente a estas listas de tipos, o TypeScript avisa:
-   - `src/lib/externas.ts` → `FUENTES_EXTERNAS`, `fichaHref`, `capituloHref`
-   - `src/components/reader/useProgresoExterno.ts`
-   - `src/components/library/SaveExternalButton.tsx`
-   - `src/components/reader/OlympusReader.tsx`
+3. Si necesita puente nativo, sumar su dominio **en los dos** (y los hosts de
+   imagen en las listas blancas de imágenes):
+   - `desktop/src-tauri/src/main.rs` → `DOMINIOS_FUENTES` y `DOMINIOS_IMAGEN_FUENTES`
+   - `mobile/patches/FuentesPlugin.java` → `PERMITIDOS` / reglas de imagen
+   - `src/lib/imagenFuenteNativa.ts` → `HOSTS_IMAGEN_PERMITIDOS`
+4. Sumar la fuente a `src/lib/externas.ts` (`FUENTES_EXTERNAS`, `fichaHref`,
+   `capituloHref`), al progreso/guardado y a los selectores de fuentes/migración.
+   (Para anime, `src/lib/animeExternos.ts`.)
 5. Páginas: `src/app/(reader)/externo/<fuente>/` y
    `src/app/leer-externo/<fuente>/`.
 6. Pestaña en `src/app/(reader)/explorar/page.tsx`.

@@ -18,24 +18,26 @@ actualizar sin motivo.
 ## 10.2 Windows — Tauri
 
 Vive en `desktop/`. El puente está en `desktop/src-tauri/src/main.rs` y
-expone cinco comandos:
+expone siete comandos:
 
 | Comando | Qué hace |
 |---|---|
-| `traer_pagina` | Pide una página desde la conexión de la persona |
+| `traer_imagen` | Descarga imágenes desde los CDNs permitidos directo al dispositivo |
+| `traer_pagina` | Pide HTML o JSON desde la conexión de la persona |
+| `enviar_json` | Envía peticiones POST (JSON/form) a dominios permitidos |
 | `resolver_desafio` | Abre la ventana con la casilla de Cloudflare |
 | `limpiar_verificacion` | Borra el permiso guardado cuando queda trabado |
 | `descargar_actualizacion` | Baja el instalador nuevo, con barra de progreso |
 | `instalar_actualizacion` | Lo lanza y cierra la app para que se reemplace |
 
-La versión se toca en `desktop/src-tauri/tauri.conf.json`, y después en
-`public/descargas/windows-version.json` (subiendo `versionCode`), que es de
-donde la app se entera de que hay algo nuevo.
+La versión se toca en `desktop/src-tauri/tauri.conf.json` (actualmente
+`1.17.0`), y después en `public/descargas/windows-version.json` (subiendo
+`versionCode`), que es de donde la app se entera de que hay algo nuevo.
 
 ```bash
 cd desktop
 npm run build
-# el instalador sale con la versión en el nombre: MangaTotal_1.3.0_x64-setup.exe
+# el instalador sale con la versión en el nombre: MangaTotal_1.17.0_x64-setup.exe
 # copiarlo a public/descargas/MangaTotal-windows-setup.exe
 ```
 
@@ -45,10 +47,13 @@ reputación. Es un falso positivo conocido: ver
 
 ## 10.3 Android — Capacitor
 
-Vive en `mobile/`. El puente son dos archivos Java:
+Vive en `mobile/`. El puente nativo vive en `mobile/patches/`:
 
-- `mobile/patches/FuentesPlugin.java` — los mismos comandos que Windows
-- `mobile/patches/DesafioActivity.java` — la ventana de la casilla
+- `FuentesPlugin.java` — comandos de red/imagen/JSON/desafío, descarga nativa de capítulos (`guardarCapitulo`, `iniciarDescarga`) y descarga de actualización
+- `DesafioActivity.java` — ventana de la casilla de Cloudflare
+- `PantallaPlugin.java` — modo inmersivo del lector y orientación horizontal del reproductor de anime
+- `ActualizacionPlugin.java`, `ActualizacionServicio.java`, `DescargaServicio.java` — servicios en primer plano (`dataSync`) y descargas
+- `MainActivity.java` / `play/MainActivity.java` — gesto Atrás con `OnBackPressedCallback` y guardado de progreso en `onPause()`
 
 **`mobile/android/` no se versiona**: Capacitor la regenera entera. Todo lo
 nativo vive en `mobile/patches/` y lo copia `npm run patch`. Editar
@@ -91,7 +96,7 @@ de actualización también se oculta en esa variante.
 
 ### La versión se toca en UN solo lugar
 
-`mobile/version.json`. De ahí `npm run patch` la escribe en los tres lugares
+`mobile/version.json` (actualmente local `1.9.20` / código `33` y Google Play `1.0.12` / código `13`). De ahí `npm run patch` la escribe en los tres lugares
 que tienen que coincidir:
 
 1. `mobile/android/app/build.gradle` — lo que Android usa para saber si un
@@ -141,9 +146,9 @@ Capacitor 6, que no puede compilar contra API 36.
 
 ### Compilar el paquete de Google Play
 
-Requisitos de Capacitor 8: **JDK 17**, Android Studio Otter (2025.2.1) o
-posterior, y la plataforma **API 36** instalada desde el SDK Manager (con
-tener la 34 no alcanza).
+Requisitos de Capacitor 8: **JDK 17+** (compilando con JDK 21 en este
+entorno), Android Studio Otter (2025.2.1) o posterior, y la plataforma **API
+36** instalada desde el SDK Manager (con tener la 34 no alcanza).
 
 ```bash
 cd mobile

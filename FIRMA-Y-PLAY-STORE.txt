@@ -54,18 +54,23 @@ COMO SE COMPILAN LOS ARTEFACTOS DE PUBLICACION
 
   cd "D:\Pagina Web mangastotal\mobile"
   npx cap sync android
-  npm run patch
+  npm run patch:play
   $env:JAVA_HOME = "$env:USERPROFILE\.jdks\jdk-21.0.12.1+1"
   $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
   cd android; .\gradlew.bat assembleRelease bundleRelease; cd ..
+  npm run patch:local   # opcional: vuelve el proyecto a variante local
+
+  (O directamente `npm run build:playstore`, que sincroniza y aplica la
+  variante Play con `targetSdk` 36 y la firma de `firma.local.json`.)
 
   Quedan en:
       android\app\build\outputs\bundle\release\app-release.aab   <- Play Store
       android\app\build\outputs\apk\release\app-release.apk      <- de prueba
 
-  'npm run patch' se encarga de la firma: lee mobile/firma.local.json y
-  escribe android/keystore.properties, que es de donde gradle saca la clave.
-  Si ese archivo no esta, compila sin firmar y no rompe nada.
+  `npm run patch:play` se encarga de la firma y el `targetSdk` 36: lee
+  mobile/firma.local.json y escribe android/keystore.properties, que es de
+  donde gradle saca la clave. Si ese archivo no esta, compila sin firmar y
+  no rompe nada. (`npm run patch` sin sufijo aplica la variante local.)
 
   A Play Store se sube el .AAB, no el APK.
 

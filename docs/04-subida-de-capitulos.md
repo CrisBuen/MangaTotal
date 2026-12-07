@@ -46,8 +46,8 @@ falló, el motivo. Es lo que se ve en el panel.
 
 Según `STORAGE_PROVIDER` ([`09`](09-despliegue-vercel.md)):
 
-- `blob` — Vercel Blob. Es lo que se usa en producción.
-- `r2` — Cloudflare R2.
+- `r2` — Cloudflare R2. Es lo que se usa en producción para portadas, páginas y avatares (`BLOB_READ_WRITE_TOKEN` se conserva también como buzón temporal para los `.zip` subidos).
+- `blob` — Vercel Blob.
 - `local` — disco. Solo desarrollo: **en Vercel se pierde**.
 
 Se sirven por `GET /api/images/[...path]`.

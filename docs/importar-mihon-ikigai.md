@@ -1,5 +1,12 @@
 # Importación de Mihon y descarga directa de Ikigai
 
+> **Nota de estado actual (diciembre 2026):** Este documento conserva el registro
+> original de la implementación (16/09/2026). Desde entonces, el transporte
+> nativo (`src/lib/imagenFuenteNativa.ts`) amplió la cola a **6 descargas
+> concurrentes** con caché RAM de 36 MiB / 64 entradas / 10 min para varias
+> fuentes, y el dominio actual de Ikigai es `https://visualikigai.cmpunjabrashancard.pk`
+> (ver `CAMBIO-DE-DOMINIO-IKIGAI.txt`).
+
 ## Importar un respaldo
 
 En Ajustes → Importar desde Mihon, elegir un .tachibk / .proto.gz.

@@ -2,6 +2,12 @@
  QUÉ HACER SI OLYMPUS SCANLATION CAMBIA DE DOMINIO
 ===========================================================================
 
+06/12/2026: La API /api/series de Olympus ignora el parámetro de búsqueda `q`
+y devolvía siempre la página 1 A-Z (fallaba el buscador cuando faltaba o
+expiraba el índice). Tanto `src/lib/olympus.ts` como `src/lib/olympusCliente.ts`
+ahora consultan `/api/series/list` para búsquedas por texto sin filtros de
+género/estado (y recorren el subconjunto filtrado cuando hay género o estado).
+
 29/10/2026: Olympus migró la entrega de imágenes (portadas y páginas) a
 media.imagesolymp.xyz (con paquetes en up.swordflake.com). Se habilitaron ambos
 dominios en las listas blancas (route.ts, imagenFuenteNativa.ts, FuentesPlugin.java
@@ -71,8 +77,10 @@ Olympus usa DOS dominios distintos:
      De aquí salen: el catálogo, las fichas de cada serie y las páginas de
      cada capítulo.
 
-  B) El panel/backend  -> hoy: https://panel.olympusxyz.com
-     De aquí sale: la lista de capítulos de cada serie.
+  B) El panel/backend  -> antes: https://panel.olympusxyz.com
+     (actualmente sin resolución DNS; `src/lib/olympus.ts` pide los capítulos
+     directo al sitio principal `OLYMPUS_WEB/api/series/{slug}/chapters` y
+     mantiene `OLYMPUS_PANEL` como respaldo si vuelven a activarlo).
 
 Normalmente el panel es el mismo dominio con "panel." adelante. Para
 confirmarlo:

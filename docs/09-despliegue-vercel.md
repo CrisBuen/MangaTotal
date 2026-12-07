@@ -9,8 +9,12 @@ vez.
 
 El alias antiguo `https://manga-total.vercel.app` se mantiene asociado al
 mismo proyecto mientras existan instalaciones anteriores a Android 1.9.0 o
-Windows 1.4.0. Esas versiones llevan la dirección compilada adentro; quitar
-el alias las dejaría sin web y sin camino de actualización.
+Windows 1.17.0. Esas versiones más viejas podían apuntar a la dirección previa;
+quitar el alias las dejaría sin web y sin camino de actualización.
+
+Además, `vercel.json` fija la región **`gru1`** para las rutas de JKAnime y
+guardado/progreso animado externo porque Cloudflare bloqueaba la salida de
+`iad1`.
 
 ## 9.1 Qué corre en cada deploy
 
@@ -34,10 +38,12 @@ Se configuran en Vercel → Settings → Environment Variables.
 | `STORAGE_PROVIDER` | sí en Vercel | `local` \| `blob` \| `r2`. En Vercel **nunca `local`** |
 | `BLOB_READ_WRITE_TOKEN` | si es `blob` | Vercel → Storage → Blob |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | si es `r2` | Cloudflare R2 |
+| `R2_PUBLIC_URL` | no | URL pública opcional del bucket R2 |
 | `RESEND_API_KEY` | sí para correos | API key secreta de Resend; nunca usar `NEXT_PUBLIC_` |
 | `EMAIL_FROM` | sí para correos | Remitente de un dominio verificado, por ejemplo `MangaTotal <cuentas@mangatotal.com>` |
 | `APP_PUBLIC_URL` | sí para correos | URL HTTPS usada en los enlaces de verificación y recuperación |
 | `SUPPORT_EMAIL` | no | Destino de «Consulta y errores»; por defecto `nyckswork@gmail.com` |
+| `NEXT_PUBLIC_GOOGLE_PLAY_URL` | no | Enlace público de la ficha de Google Play (si falta, muestra «Próximamente») |
 
 Los adjuntos de soporte usan `BLOB_READ_WRITE_TOKEN` aunque el catálogo esté
 en R2: se suben como blobs privados y temporales, y se borran al terminar el
@@ -83,20 +89,20 @@ de Prisma no deben ejecutarse a través del pool transaccional.
 Solo aplica al **catálogo propio**. Las imágenes de las fuentes externas se
 cargan desde sus servidores y no pasan por acá.
 
-- `local` — disco. Sirve en desarrollo. **En Vercel se pierde**: no hay disco
-  persistente entre peticiones.
-- `blob` — Vercel Blob. Es lo que se usa.
-- `r2` — Cloudflare R2, alternativa.
+- `r2` — **Cloudflare R2**. Es lo que se usa en producción para capítulos, portadas y avatares (`BLOB_READ_WRITE_TOKEN` se conserva como buzón temporal para `.zip` y adjuntos).
+- `blob` — Vercel Blob (alternativa soportada y usada para adjuntos temporales).
+- `local` — disco. Sirve en desarrollo. **En Vercel se pierde**: no hay disco persistente entre peticiones.
 
 ## 9.5 Quién puede entrar sin cuenta
 
-Lo decide `src/middleware.ts`. La idea: **los catálogos se miran sin cuenta,
-leer un capítulo exige sesión.**
+Lo decide `src/middleware.ts`. La idea: **catálogos, fichas y lectura/anime
+público (`lecturaPublica`) abiertos por `GET`/`HEAD`; cuenta, guardados,
+progreso, +18 y `/admin` protegidos.**
 
-Si agregás una ruta de API para el catálogo de una fuente y no la sumás a
-`PUBLIC_PREFIXES`, los visitantes reciben `401` y la pestaña se ve rota solo
-para ellos — con la sesión abierta anda perfecto, así que es fácil no darse
-cuenta.
+Si agregás una ruta de API para el catálogo público y no la sumás a
+`PUBLIC_PREFIXES` (o `PUBLIC_EXACT`), los visitantes reciben `401` y la pestaña
+se ve rota solo para ellos — con la sesión abierta anda perfecto, así que es
+fácil no darse cuenta.
 
 ## 9.6 Antes de hacer push
 

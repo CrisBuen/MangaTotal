@@ -14,8 +14,10 @@ Los componentes viven en `src/components/reader/`.
 | **Cascada** | Webtoon: scroll vertical continuo | `CascadeReader.tsx` |
 | **RTL** | Manga: página por página, de derecha a izquierda | `RtlReader.tsx` |
 
-Se elige en la barra del lector y queda guardado en
-`User.preferredReadingMode`, así que no hay que elegirlo cada vez.
+También existen adaptaciones de soporte en `ExternalReader.tsx` (MangaDex) y
+`OlympusReader.tsx` (Olympus). El modo se elige en la barra del lector y queda
+guardado en `User.preferredReadingMode` (y localmente vía
+`navegacionEstado.ts`), así que no hay que elegirlo cada vez.
 
 ## 6.2 El bug de las tiras cortadas — y por qué `CascadeReader` es así
 
@@ -32,9 +34,30 @@ sirve imágenes de **1000 × 14000**. Metidas en un hueco 2:3 se desbordan unas
 quince veces su alto y se montan sobre las de abajo. En pantalla se ve como
 páginas mal cortadas.
 
-De las seis fuentes, **solo Catharsis informa las medidas reales**. Las otras
-cinco pasan cero, así que el problema estaba en todas; en las demás el 2:3 se
-acerca lo suficiente como para que no se note.
+En las fuentes externas, casi ninguna informa el tamaño real por anticipado
+(las propias sí lo traen de `Page.width`/`height` en Postgres). Si una no lo
+informa, el código anterior asumía 2:3 para todas; en el resto no se notaba,
+pero en las tiras largas el error salta de golpe.
+
+### Transporte de imágenes y cero parpadeos (`ImagenFuente.tsx`)
+
+En Android y Windows las imágenes de los CDNs permitidos se descargan directo
+desde el dispositivo mediante `imagenFuenteNativa.ts` (`traerImagen` /
+`traer_imagen`), con cola de hasta 6 descargas simultáneas y caché RAM acotada
+(36 MiB / 64 entradas / 10 minutos), evitando pasar tráfico por Vercel o R2.
+
+Al scrollear rápido o lento dentro de un capítulo, las páginas alternan entre
+`loading="eager"` y `"lazy"`. **`ImagenFuente.tsx` mantiene `loading` fuera
+del array de dependencias del `useEffect` a propósito** (`loadingRef`): incluirlo
+revocaba el `blob:` ya pintado durante el scroll y hacía que las páginas
+parpadearan en negro.
+
+### Descarga de capítulos (`BotonDescargaCapitulo.tsx`)
+
+Desde los lectores se puede descargar el capítulo completo (`descargaCapitulo.ts`):
+carpeta organizada en Windows/web (cuando File System Access está disponible) o
+guardado nativo en Android (`guardarCapitulo` en `FuentesPlugin.java`), usando
+el puente nativo cuando aplica para no pasar imágenes externas por Vercel.
 
 Cómo está resuelto ahora:
 
@@ -69,10 +92,14 @@ apagados (`useProgresoSerie.ts`).
 
 ## 6.4 Volver
 
-`BotonVolver.tsx`. Vuelve a **la pantalla anterior de verdad**: si entraste
-desde la biblioteca, vuelve a la biblioteca; si entraste desde la ficha,
-vuelve a la ficha. Solo cuando no hay nada atrás —un enlace abierto
-directo— va a la ficha.
+`BotonVolver.tsx` junto con `navegacionEstado.ts` (`NavigationTracker.tsx`).
+Vuelve a **la pantalla anterior de verdad**: si entraste desde `/explorar` o la
+biblioteca, regresa a ese punto exacto restaurando el desplazamiento vertical
+guardado por clave normalizada de ruta (`mangatotal:scroll:ruta:...`) una vez
+que renderizan las tarjetas o filas; si entraste desde la ficha, vuelve a la
+ficha. También guarda la posición sub-página del lector y registra flushers para
+Android `onPause()`. Solo cuando no hay nada atrás —un enlace abierto directo—
+va a la ficha.
 
 Antes siempre iba a la ficha, y volver desde la biblioteca te sacaba del
 lugar donde estabas.

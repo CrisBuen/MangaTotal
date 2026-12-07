@@ -12,10 +12,20 @@ QUÉ USA MANGATOTAL
 - Ficha: /anime/{slug}. De su HTML se leen anime_info, episodes,
   episodes_details, portada, sinopsis y metadatos.
 - Episodio: /ver/{slug}-{episodio}. De la variable videos solo se aceptan
-  YourUpload, Mega y VOE.
-- Prioridad: YourUpload, Mega, VOE. Las tres fuentes quedan en iframe aislado.
-  YourUpload debe conservar su iframe: su servidor de video exige el referente
-  de YourUpload y rechaza la reproducción directa desde MangaTotal/Android.
+  VOE, Mega y YourUpload.
+- Prioridad actual: VOE, Mega, YourUpload. Las tres fuentes quedan en iframe
+  (sin atributo `sandbox` para que VOE reproduzca con normalidad).
+  YourUpload debe conservar su iframe: su servidor de video (`vidcache.net`)
+  exige el referente de YourUpload y rechaza reproducción directa.
+- Comprobación en vivo por episodio (`embedTioanimeDisponible` en paralelo,
+  0 bytes de video):
+  · VOE: descarta 404/410 o HTML de archivo no encontrado.
+  · Mega: consulta estado vía POST a `https://g.api.mega.co.nz/cs` para
+    detectar archivos borrados (`[-6]`, `[-9]`, etc.) aunque `/embed` dé 200.
+  · YourUpload: verifica el enlace `.mp4` en el HTML y hace `HEAD` rápido con
+    Referer sobre `vidcache.net` para detectar puertos caídos (`:8161`).
+  Los servidores caídos se marcan como `unavailable` y se devuelve `aviso` con
+  enlace a `url_original` cuando no queda ninguno activo.
 
 SEGURIDAD Y DATOS
 -----------------
@@ -33,7 +43,9 @@ SI CAMBIA EL DOMINIO O EL HTML
 1. Actualizar TIOANIME_WEB y las listas de hosts en src/lib/tioanime.ts.
 2. Comprobar /directorio, una búsqueda y una combinación de filtros.
 3. Abrir una ficha con varios episodios.
-4. Abrir un episodio y verificar, en este orden, YourUpload, Mega y VOE.
+4. Abrir un episodio y verificar los servidores activos en el orden VOE, Mega y
+   YourUpload (confirmando que los eliminados queden marcados como no
+   disponibles sin romper el selector).
 5. Confirmar que Biblioteca/Historial no contienen ninguna URL de reproducción.
 
 No ampliar las listas de hosts por coincidencias parciales ni aceptar URLs

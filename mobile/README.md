@@ -28,10 +28,10 @@ Las versiones de ambas viven solamente en `version.json`.
 1. **Android Studio** — https://developer.android.com/studio
    Durante el asistente inicial dejar marcado:
    - Android SDK
-   - Android SDK Platform (API 34 o superior)
+   - Android SDK Platform (**API 36** obligatoria para Play; API 34 para local)
    - Android SDK Build-Tools
-2. **Java (JDK 21)** — viene incluido con Android Studio; no hace falta
-   instalarlo aparte.
+2. **Java (JDK 17+ / JDK 21)** — Capacitor 8 requiere JDK 17 o posterior. En
+   esta máquina se compila con JDK 21 (`C:\Users\CrisPC\.jdks\jdk-21.0.12.1+1`).
 
 Después de instalarlo, abrir Android Studio una vez para que termine de
 bajar los componentes.
@@ -43,21 +43,16 @@ cd "D:\Pagina Web mangastotal\mobile"
 npm install
 npm run add:android      # crea la carpeta android/ (solo la primera vez)
 npm run sync
+npm run patch:local      # aplica patches/, iconos y SDK 34 para APK local
 ```
 
-Luego generar los íconos y el splash a partir de `recursos/`:
+Para compilar directamente el APK local o abrir Android Studio:
 
 ```powershell
-npx @capacitor/assets generate --android --assetPath recursos
+npm run build:apk        # o npm run open para abrir en Android Studio
 ```
 
-Y compilar:
-
-```powershell
-npm run open             # abre el proyecto en Android Studio
-```
-
-En Android Studio: **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+En Android Studio: **Build → Build Bundle(s) / APK(s) → Build APK(s)** (`npm run patch` vuelve a copiar iconos, splash adaptativo y plugins sin tener que regenerarlos a mano).
 
 El APK queda en:
 
@@ -103,10 +98,9 @@ Vercel con `NEXT_PUBLIC_GOOGLE_PLAY_URL`; hasta entonces la web muestra
 
 Dos detalles que hacen fallar el build si no se tienen en cuenta:
 
-**1. El JDK de Android Studio es demasiado nuevo.** Android Studio trae un
-JDK 25, y el Gradle 8.2 que usa Capacitor 6 no lo soporta (falla con
-`Unsupported class file major version 69`). Por eso se usa un JDK 21
-aparte, ya descargado en:
+**1. Versión de Java / JDK para Gradle.** Capacitor 8 usa Gradle 8.14.3 y AGP
+8.13 (requiere JDK 17+; si Android Studio trae un JDK más nuevo que rompa
+Gradle, apuntar `JAVA_HOME` al JDK 21 ya instalado):
 
 ```
 C:\Users\CrisPC\.jdks\jdk-21.0.12.1+1
@@ -140,29 +134,28 @@ APK descargable del sitio se usa siempre `npm run publicar:apk`, que compila
 en debug y comprueba la huella y la versión antes de copiarlo. La compilación
 de Play Store queda separada en `npm run build:playstore`.
 
-## Parche del gesto "atrás" (`patches/MainActivity.java`)
+## Parches nativos (`mobile/patches/`)
 
-Por defecto Capacitor no maneja el historial del WebView, así que el gesto
-de atrás de Android **cierra la app** en lugar de volver a la pantalla
-anterior. `patches/MainActivity.java` corrige eso.
+La carpeta `mobile/android/` no se versiona y Capacitor la regenera entera.
+Todos los ajustes nativos viven en `mobile/patches/` (`MainActivity.java`,
+`play/MainActivity.java`, `FuentesPlugin.java`, `DesafioActivity.java`,
+`PantallaPlugin.java`, `ActualizacionPlugin.java`, `ActualizacionServicio.java`,
+`DescargaServicio.java`, `AndroidManifest.xml`, `play/AndroidManifest.xml` y
+`file_paths.xml`). Después de `npm run add:android` o `npx cap sync`,
+`npm run patch` (o `patch:local` / `patch:play`) los copia todos, actualiza
+iconos, SDK (`targetSdk` 34 en local / 36 en Play) y firma si existe
+`firma.local.json`.
 
-Como la carpeta `android/` no se versiona, **después de cada
-`npm run add:android` hay que volver a copiarlo**:
-
-```powershell
-Copy-Item patches\MainActivity.java android\app\src\main\java\app\mangatotal\android\MainActivity.java -Force
-```
+**Nunca editar directamente dentro de `android/`**: los cambios se pierden.
 
 ## Publicar una versión nueva de la app
 
 El aviso de actualización dentro de la app se basa en dos números que
 tienen que coincidir:
 
-1. `mobile/version.json`: raíz para Local y `playStore` para Google Play.
-2. `mobile/capacitor.config.json` → `android.appendUserAgent`
-   (`MangaTotalApp/<versionCode> MangaTotalChannel/<variante>`): así la web sabe qué versión está
-   instalada.
-3. `mobile/android/app/build.gradle` → `versionCode` y `versionName`.
+1. `mobile/version.json`: raíz para Local (hoy `1.9.20`, código `33`) y `playStore` para Google Play (hoy `1.0.12`, código `13`).
+2. `mobile/capacitor.config.json` → `android.appendUserAgent` (`MangaTotalApp/<versionCode> MangaTotalChannel/<variante>`), copiado también dentro de `android/app/src/main/assets/capacitor.config.json` por `patch.mjs`.
+3. `mobile/android/app/build.gradle` → `versionCode` y `versionName` (escritos por `patch.mjs`).
 
 Pasos:
 

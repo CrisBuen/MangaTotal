@@ -69,12 +69,13 @@ DOS COSAS PROPIAS DE SU SITIO
 
 1. USAN VARIOS DOMINIOS
 
-   Catálogo y fichas:  https://visorikigai.gettocaboca.com
+   Catálogo y fichas:  https://visualikigai.cmpunjabrashancard.pk
+                       (antes visorikigai.gettocaboca.com, sin SSL válido desde 25/11/2026)
    Visor de capítulos: /capitulo/<id> REDIRIGE al azar entre sus dominios
-                       (hoy: viralikigai.milkchoco.online y
-                       visualikigai.treefy.online; también
-                       viralikigai.radiot.space y
-                       visualikigai.cmpunjabrashancard.pk)
+                       (virarikigai -> visualikigai.cmpunjabrashancard.pk,
+                       viralikigai.milkchoco.online, visualikigai.treefy.online,
+                       viralikigai.radiot.space, zonaikigai.gamesview.shop,
+                       visualikigai.sakanamenu.online, visualikigai.aplikando.com)
 
    La redirección la sigue sola el puente nativo, así que en el código solo
    está escrito el primer dominio.
@@ -98,7 +99,7 @@ PASO 1. Editar UNA línea en:
 
   src/lib/ikigai.ts
 
-     export const IKIGAI_WEB = "https://visorikigai.gettocaboca.com";
+     export const IKIGAI_WEB = "https://visualikigai.cmpunjabrashancard.pk";
 
   Poner el dominio nuevo, sin barra final.
 

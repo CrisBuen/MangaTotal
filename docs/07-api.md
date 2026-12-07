@@ -3,10 +3,14 @@
 Todo bajo `/api`. Respuestas en JSON. La sesión va en una cookie firmada.
 
 **Quién puede entrar sin cuenta lo decide `src/middleware.ts`**, no cada
-ruta. La idea: los catálogos se miran sin cuenta, leer un capítulo exige
-sesión. Si agregás una ruta de catálogo y no la sumás a `PUBLIC_PREFIXES`,
-los visitantes reciben `401` — y con tu sesión abierta se ve perfecto, así
-que es fácil no notarlo.
+ruta. La idea: los catálogos, fichas y la lectura o reproducción pública por
+`GET`/`HEAD` (`lecturaPublica`) están abiertos incluso para visitantes (sin
+guardar en servidor); todas las mutaciones de cuenta, biblioteca, progreso,
+migración, importación, fuentes +18 y `/admin` exigen sesión (y rol/canal
+permitido). Si agregás una ruta de catálogo público y no la sumás a
+`PUBLIC_PREFIXES` o `PUBLIC_EXACT`, los visitantes reciben `401` — y con tu
+sesión abierta se ve perfecto, así que es fácil no notarlo. Todas las
+mutaciones pasan además por `origenPermitido()` (`src/lib/requestSecurity.ts`).
 
 ## 7.1 Cuenta
 
@@ -16,9 +20,11 @@ que es fácil no notarlo.
 | `POST /api/auth/login` | Entrar |
 | `POST /api/auth/logout` | Salir |
 | `GET /api/auth/me` | Datos de la sesión |
-| `PATCH /api/auth/me` | Preferencias: `show_adult_content`, `preferred_reading_mode` |
+| `PATCH /api/auth/me` | Preferencias: `show_adult_content`, `preferred_reading_mode`, `anime_enabled`, etc. |
 | `POST /api/auth/password` | Cambiar contraseña |
 | `POST /api/auth/avatar` | Subir o borrar avatar |
+| `POST /api/auth/email/send-verification` · `verify` | Enviar enlace de verificación y confirmar correo |
+| `POST /api/auth/recovery/request` · `reset` | Pedir correo de recuperación y restablecer contraseña |
 
 ## 7.2 Catálogo propio
 
@@ -27,12 +33,13 @@ que es fácil no notarlo.
 | `GET /api/series` | Filtros: `type`, `search`, `favorites`, `tag`. Público |
 | `GET /api/series/[slug]` | Ficha. Público |
 | `GET /api/series/[slug]/chapters` | Capítulos. Público |
-| `GET /api/chapters/[id]` · `/pages` | Un capítulo y sus páginas. **Exige sesión** |
+| `GET /api/chapters/[id]` · `/pages` | Un capítulo y sus páginas (`/pages` admite GET público en `lecturaPublica`) |
 | `GET /api/images/[...path]` | Sirve la imagen. Público |
 | `GET /api/tags` | Categorías. Acepta `?tipo=normal\|adult` |
+| `GET /api/top-semanal` | Series destacadas de la semana. Público |
 | `GET/POST/DELETE /api/favorites` | Favoritos |
 | `GET/PUT /api/progress` · `GET /api/progress/continue` | Progreso propio |
-| `GET /api/announcements` | Noticias del administrador. Público |
+| `GET /api/announcements` · `GET /api/noticias/externas` | Noticias propias y RSS de Somos Kudasai. Público |
 
 Un visitante **nunca** recibe contenido +18, ni un usuario con
 `show_adult_content` en `false`.
@@ -70,10 +77,14 @@ valores vacíos.
 | `GET /api/externo/leercapitulo?ruta=` | LeerCapítulo. HTML aligerado |
 | `GET /api/externo/leercapitulo?accion=capitulo&ruta=` | Capítulo ya ordenado |
 | `GET /api/externo/catharsis?accion=catalogo\|serie\|capitulo` | Catharsis World |
-| `GET /api/externo/olympus/...` | Olympus |
+| `GET /api/externo/olympus/...` | Olympus (`series`, `series/[slug]`, `capitulo/[id]`, `filtros`) |
+| `GET /api/externo/ehentai` · `[gid]/[token]` · `/paginas` | E-Hentai (+18, exige sesión y permiso adulto) |
+| `GET /api/externo/hitomi` · `[id]` · `/paginas` | Hitomi.la (+18, exige sesión y permiso adulto) |
 | `GET /api/externo/series` · `[id]` · `capitulos/[id]` | MangaDex |
-| `GET /api/externo/imagen` | Reintento de una imagen que falló |
+| `GET /api/externo/buscar-todas` | Búsqueda agregada entre fuentes |
+| `GET /api/externo/imagen` | Reintento/respaldo web de una imagen |
 | `GET /api/externo/generos` | Géneros de MangaDex |
+| `GET /api/externo/progreso` · `/migrar` · `/importar-mihon` | Progreso granular, migración entre fuentes e importación Mihon |
 
 Todas aceptan `?fresco=1` para saltar la caché: es lo que usa el botón
 **Actualizar**.
@@ -85,34 +96,45 @@ Todas aceptan `?fresco=1` para saltar la caché: es lo que usa el botón
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /api/anime` · `[id]` | Buscar y ver fichas (AniList) |
+| `GET /api/anime` · `[id]` · `/arte` | Buscar y ver fichas (AniList) + arte para destacados |
 | `GET/POST/DELETE /api/anime/lista` | Lo que sigue el usuario |
 | `GET /api/anime/novedades` | Cuántos episodios le faltan ver |
-| `GET /api/anime/jkanime` | Directorio, búsqueda y filtros de JKAnime |
-| `GET /api/anime/jkanime/[slug]` | Ficha y una página de episodios |
-| `GET /api/anime/jkanime/[slug]/[episode]` | Fuentes y reproducción efímera del episodio |
+| `GET /api/anime/jkanime` · `[slug]` · `[episode]` | Directorio, ficha y reproducción de JKAnime |
+| `GET /api/anime/tioanime` · `[slug]` · `[episode]` | Directorio, ficha y reproducción de TioAnime |
+| `GET /api/anime/mundodonghua` · `[slug]` · `[episode]` | Directorio, ficha y reproducción de MundoDonghua |
+| `GET /api/anime/hentaitv` · `[slug]` · `[episode]` · `/origen/*` · `/subtitulo` | Directorio y reproducción HLS/subtítulos de HentaiTV (+18) |
 | `GET/PUT/DELETE /api/anime/externo/biblioteca` | Anime externo guardado |
+| `GET/DELETE /api/anime/externo/historial` | Historial de anime externo |
 | `GET/PATCH /api/anime/externo/progreso` | Segundo visto por episodio externo |
 | `GET /api/aleatorio` | Una serie al azar de cualquier fuente |
 
-Todas las rutas `/api/anime/*` exigen sesión. Las de AniList están disponibles
-en todas las plataformas; las de JKAnime, biblioteca externa y progreso
-también exigen `animeEnabled` cuando la solicitud viene de la app Android.
-La respuesta de reproducción de JKAnime no se cachea: Desu/Magi incluyen un
-HLS temporal y las alternativas un wrapper oficial. Ninguna URL se persiste
-en la base.
+Las lecturas por `GET` de AniList, JKAnime, TioAnime y MundoDonghua están
+permitidas para visitantes desde `src/middleware.ts` (`lecturaPublica`), salvo
+en Google Play si aún no está habilitado el acceso animado. HentaiTV (+18),
+las listas guardadas, el historial y el progreso siguen exigiendo sesión; en
+Android además se valida `animeEnabled` (y correo verificado/términos en
+Google Play) vía `src/lib/animeAcceso.ts`.
+
+Las respuestas de reproducción no se cachean ni se persisten: las URLs de video
+son efímeras y ninguna tabla guarda enlaces de stream ni iframes.
 
 `/api/aleatorio` sortea la fuente y después la serie. Si una falla, prueba la
 siguiente: la ruleta no se traba nunca. Acepta `?evitar=` para no repetir.
 
-## 7.5 Administración
+## 7.5 Soporte, analíticas y administración
 
-Todo bajo `/api/admin/*` exige rol admin (lo verifica el middleware).
+`POST /api/soporte` (con adjuntos temporales en `/api/soporte/archivos`) envía
+consultas por correo, `GET /api/estadisticas` entrega métricas de lectura del
+usuario y `POST /api/analytics` registra presencia y aperturas anónimas.
+
+Todo bajo `/api/admin/*` exige rol admin y está bloqueado en Google Play (lo
+verifica `src/middleware.ts`).
 
 | Ruta | Qué hace |
 |---|---|
 | `POST /api/admin/upload` · `/blob` | Subir un `.zip` |
 | `GET /api/admin/upload/[jobId]` | Estado de esa subida |
 | `GET/PATCH/DELETE /api/admin/users` · `[id]` | Usuarios |
+| `POST /api/admin/users/[id]/recovery` | Generar recuperación asistida |
 | `POST/PATCH/DELETE /api/announcements` · `[id]` | Noticias |
-| `GET /api/estadisticas` | Números del panel |
+| `GET /api/admin/analiticas` · `/exportar` | Dashboard de analíticas y exportación CSV/Power BI |

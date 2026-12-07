@@ -39,10 +39,12 @@ las siguientes son mucho más rápidas.
 El instalador queda en:
 
 ```
-desktop\src-tauri\target\release\bundle\nsis\MangaTotal_1.4.0_x64-setup.exe
+desktop\src-tauri\target\release\bundle\nsis\MangaTotal_1.17.0_x64-setup.exe
 ```
 
-Ese `.exe` es el que se instala y se puede compartir.
+Ese `.exe` es el que se instala y se puede compartir (para publicarlo en la web se
+copia a `public\descargas\MangaTotal-windows-setup.exe` y se actualiza
+`public\descargas\windows-version.json`).
 
 ## Probar sin generar instalador
 
@@ -54,8 +56,17 @@ Abre la app directamente para ver cómo queda.
 
 ## Notas
 
-- La app necesita internet: la biblioteca, las portadas y el progreso viven
-  en el servidor. Sin conexión aparece la pantalla "Sin conexión".
-- Para cambiar la versión, editar `version` en `src-tauri/tauri.conf.json`.
-- Si algún día se usa un dominio propio, actualizar `build.frontendDist` en
+- La app necesita internet: los catálogos, cuentas y sincronización viven en
+  línea (los invitados también conservan avance local en WebView2 y pueden
+  descargar capítulos en carpetas locales). Sin conexión aparece la pantalla
+  "Sin conexión".
+- El puente nativo (`src-tauri/src/main.rs`) expone `traer_imagen`,
+  `traer_pagina`, `enviar_json`, `resolver_desafio`, `limpiar_verificacion`,
+  `descargar_actualizacion` e `instalar_actualizacion`.
+- Para cambiar la versión, editar `version` en `src-tauri/tauri.conf.json`
+  (actualmente `1.17.0`) y reflejar el nuevo `versionCode` en
+  `public/descargas/windows-version.json`.
+- Windows Defender suele marcar el instalador sin firma como falso positivo:
+  ver `../WINDOWS-DICE-QUE-ES-UN-VIRUS.txt`.
+- Si algún día se usa otro dominio, actualizar `build.frontendDist` en
   `src-tauri/tauri.conf.json`.

@@ -7,33 +7,50 @@
 | Web (UI + API) | **Next.js 15**, App Router, TypeScript | Un solo proyecto sirve la interfaz y la API |
 | Estilos | **Tailwind CSS** | Todo el diseño vive en las clases; no hay hojas de estilo sueltas |
 | Base de datos | **Postgres en Neon**, vía **Prisma 6** | Vercel no tiene disco persistente: SQLite no sirve |
-| Sesión | Cookie firmada (`SESSION_SECRET`) + `bcrypt` | Login por apodo y contraseña, sin OAuth |
-| Imágenes propias | **Vercel Blob** (o R2, o disco local) | Ver `STORAGE_PROVIDER` en [`09`](09-despliegue-vercel.md) |
-| Miniaturas y análisis de imagen | **sharp** | Portadas, y medir bordes de tiras en LeerCapítulo |
+| Sesión | Cookie firmada (`iron-session` + `SESSION_SECRET`) + `bcrypt` | Login por apodo y contraseña, con verificación de correo y recuperación vía Resend |
+| Imágenes propias | **Cloudflare R2** (o Vercel Blob / disco local) | Ver `STORAGE_PROVIDER` en [`09`](09-despliegue-vercel.md) |
+| Miniaturas y análisis de imagen | **sharp** | Portadas y medidas de página al ingerir `.zip` |
+| Reproductor de anime | **hls.js** + iframe embebido | `src/components/anime/JkanimePlayer.tsx` |
 | App Windows | **Tauri v2** (Rust) | `desktop/` |
-| App Android | **Capacitor 6** | `mobile/` |
+| App Android | **Capacitor 8** | `mobile/` |
 
 ## 2.2 Estructura
 
 ```
 src/
   app/
-    (reader)/          páginas con la barra de navegación
-      biblioteca/      catálogo propio + guardadas + historial
-      explorar/        catálogo de las fuentes externas (una pestaña c/u)
+    (reader)/          páginas con la navegación de la experiencia activa
+      lectura/         inicio de Lectura + descubrimiento por fuentes y géneros
+      biblioteca/      catálogo propio + guardadas + anime + historial + AniList
+      explorar/        catálogos de lectura externa y sección animada (JKAnime, TioAnime, MundoDonghua, HentaiTV)
       externo/         fichas de series externas, una carpeta por fuente
       serie/           ficha de una serie propia
-      anime/           JKAnime (reproducción oficial) + seguimiento vía AniList
+      anime/           AniList + rutas heredadas de anime animado y /anime/mi-lista
       aleatorio/       la ruleta
-      perfil/          cuenta, preferencias y ajustes de fuentes
-    (admin)/           subir capítulos, usuarios, noticias
+      noticias/        anuncios propios + feed de Somos Kudasai
+      migrar/          migración de series y progreso entre fuentes
+      fuentes/         listado de fuentes de lectura integradas
+      mas/             accesos secundarios (ajustes, perfil, consulta, estadísticas, info)
+      perfil/          cuenta, avatar, correo verificado, contraseña y descargas de apps
+      ajustes/         preferencias de fuentes, +18, contenido animado e importador Mihon
+      consulta/        formulario de soporte y reporte de errores
+      estadisticas/    métricas personales de lectura
+    (admin)/           subir capítulos, series, usuarios, noticias y analíticas
     leer/              lector de capítulos PROPIOS
     leer-externo/      lector de capítulos EXTERNOS, uno por fuente
     api/               todas las rutas de servidor
   components/
-    reader/            el lector: cascada, RTL, progreso, volver
-    library/           tarjetas, guardado, historial, progreso
-    fuentes/           avisos y ajustes de fuentes externas
+    reader/            el lector: cascada, RTL, progreso, botón flotante, descarga, volver
+    anime/             reproductor HLS/embed, catálogos animados y rastreador
+    discover/          carrusel y rieles de descubrimiento (OpenDesign)
+    experience/        entrada dual Lectura/Anime y navegación contextual
+    home/              inicio de Lectura, continuar leyendo y top semanal
+    library/           tarjetas, guardado, historial, progreso, migración e importación Mihon
+    fuentes/           ImagenFuente (puente nativo cero-flash), portadas y avisos
+    analytics/         medición anónima de lecturas y presencia
+    dashboard/         gráficos y exportación Power BI para admin
+    layout/            NavigationTracker (pila y scroll estilo Mihon)
+    pwa/               instalación, comprobador y avisos de actualización (APK/EXE)
     ui/                piezas sueltas reutilizables
   lib/                 la lógica: una fuente = un archivo
 prisma/                esquema y migraciones
@@ -83,9 +100,12 @@ Las piezas:
 
 | Archivo | Qué hace |
 |---|---|
-| `src/lib/fuenteNativa.ts` | Elige el camino. Es el único lugar que sabe si hay puente |
-| `desktop/src-tauri/src/main.rs` | Puente de Windows |
-| `mobile/patches/FuentesPlugin.java` | Puente de Android |
+| `src/lib/fuenteNativa.ts` | Elige el camino de HTML/JSON. Es el único lugar que sabe si hay puente |
+| `src/lib/imagenFuenteNativa.ts` | Cola nativa de hasta 6 descargas simultáneas y caché RAM (36 MiB / 64 entradas) |
+| `src/lib/navegacionEstado.ts` | Pila de navegación, restauración exacta de scroll en `/explorar` y posiciones sub-página |
+| `src/components/fuentes/ImagenFuente.tsx` | Carga imágenes directo del CDN en apps sin pasar por Vercel y evitando revocar `blob:` al scrollear |
+| `desktop/src-tauri/src/main.rs` | Puente de Windows (`traer_imagen`, `traer_pagina`, `enviar_json`, desafíos y actualización) |
+| `mobile/patches/FuentesPlugin.java` | Puente de Android (`traerImagen`, `traerPagina`, `enviarJson`, descargas, desafíos y actualización) |
 | `mobile/patches/DesafioActivity.java` | La ventana de la casilla de Cloudflare |
 | `src/components/fuentes/AvisoFuente.tsx` | Lo que ve la persona cuando falta verificar |
 

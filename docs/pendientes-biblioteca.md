@@ -1,5 +1,11 @@
 # Biblioteca: actualización persistente y controles
 
+> **Nota de estado actual (diciembre 2026):** Registro de implementación del
+> 21/09/2026. Posteriormente se habilitaron las descargas de capítulos
+> (`src/lib/descargaCapitulo.ts`, `BotonDescargaCapitulo.tsx` y
+> `FuentesPlugin.java`) y las versiones actuales pasaron a local 1.9.20 (33),
+> Play 1.0.12 (13) y Windows 1.17.0 (18).
+
 Implementado el 21/09/2026. No se importaron respaldos ni se modificaron cuentas durante QA.
 
 ## Icono y paquetes
