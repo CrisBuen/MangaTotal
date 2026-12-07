@@ -18,6 +18,7 @@ interface Fuente {
   id: string;
   label: string;
   kind: "hls" | "mp4" | "embed";
+  unavailable?: boolean;
 }
 
 interface CalidadHentaitv {
@@ -45,6 +46,8 @@ interface Reproduccion {
   poster_url: string | null;
   sources: Fuente[];
   selected_source: string;
+  aviso?: string | null;
+  url_original?: string;
   playback:
     | { kind: "hls"; url: string }
     | { kind: "mp4"; url: string }
@@ -53,16 +56,16 @@ interface Reproduccion {
 
 const OCULTAR_CONTROLES_MS = 5000;
 const GUARDAR_CADA_SEGUNDOS = 10;
-const ESPERA_INICIAL_VIDEO_MS = 12_000;
+const ESPERA_INICIAL_VIDEO_MS = 10_000;
 const PRIORIDAD_FAILOVER_EMBED = [
   "voe",
   "streamwish",
   "mega",
-  "filemoon",
-  "vidhide",
   "mp4upload",
   "mixdrop",
   "streamtape",
+  "filemoon",
+  "vidhide",
   "doodstream",
 ];
 
@@ -206,6 +209,7 @@ export function ReproductorAnimeExterno({
   const progresoListoRef = useRef(false);
   const cargaRef = useRef(0);
   const fuentesFallidasRef = useRef<Set<string>>(new Set());
+  const seleccionManualRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastUiUpdateRef = useRef(0);
 
@@ -264,8 +268,9 @@ export function ReproductorAnimeExterno({
   }, [source]);
 
   const cargar = useCallback(
-    async (sourceId?: string, positionOverride?: number) => {
+    async (sourceId?: string, positionOverride?: number, manual = false) => {
       const carga = ++cargaRef.current;
+      seleccionManualRef.current = manual;
       guardarProgreso(currentRef.current, durationRef.current);
       progresoListoRef.current = false;
       videoRef.current?.pause();
@@ -361,30 +366,52 @@ export function ReproductorAnimeExterno({
     const carga = cargaRef.current;
 
     let falloProcesado = false;
-    const manejarFalloAntesDeIniciar = (mensaje: string) => {
+    const manejarFalloAntesDeIniciar = (mensaje: string, bloqueoRed = false) => {
       if (carga !== cargaRef.current || falloProcesado) return;
       falloProcesado = true;
       terminarEspera();
 
-      // Si una fuente HLS falla o se bloquea antes de iniciar (por ejemplo,
-      // proveedores de internet que bloquean el CDN de Desu/Magi en JKAnime),
-      // probamos automáticamente el siguiente servidor disponible del episodio.
+      const actual = data.sources.find((item) => item.id === data.selected_source);
+      const actualLabel = actual?.label ?? data.selected_source;
+      const esDesuOMagi =
+        source === "jkanime" && /^(desu|magi)$/i.test(actualLabel.trim());
+
+      // Si el usuario no eligió manualmente esta fuente (carga inicial o cambio
+      // automático) y el CDN falla/se bloquea antes de iniciar, probamos directo
+      // otro servidor. Cuando falla Desu, descartamos también Magi porque ambos
+      // comparten el mismo host (nika.playmudos.com) en lugar de esperar doble timeout.
       if (!progresoListoRef.current && source !== "hentaitv" && data.sources.length > 1) {
         fuentesFallidasRef.current.add(data.selected_source);
-        const siguiente = siguienteFuenteAlternativa(data.sources, fuentesFallidasRef.current);
-        if (siguiente) {
-          const actualLabel =
-            data.sources.find((item) => item.id === data.selected_source)?.label ??
-            data.selected_source;
-          setAvisoFuente(
-            `${actualLabel} no respondió en tu red. Cambiando a ${siguiente.label}…`
-          );
-          void cargar(siguiente.id, currentRef.current);
-          return;
+        if (esDesuOMagi) {
+          for (const item of data.sources) {
+            if (/^(desu|magi)$/i.test(item.label.trim())) {
+              fuentesFallidasRef.current.add(item.id);
+            }
+          }
+        }
+
+        if (!seleccionManualRef.current) {
+          const siguiente = siguienteFuenteAlternativa(data.sources, fuentesFallidasRef.current);
+          if (siguiente) {
+            const etiquetaFallida = esDesuOMagi ? "Desu/Magi" : actualLabel;
+            setAvisoFuente(
+              bloqueoRed
+                ? `${etiquetaFallida} está bloqueado en tu red. Cambiando a ${siguiente.label}…`
+                : `${etiquetaFallida} no respondió. Cambiando a ${siguiente.label}…`
+            );
+            void cargar(siguiente.id, currentRef.current, false);
+            return;
+          }
         }
       }
 
-      setError(mensaje);
+      if (esDesuOMagi && bloqueoRed) {
+        setError(
+          `${actualLabel} está bloqueado en tu red (tu operador bloquea nika.playmudos.com). Probá VOE, Streamwish o Mega.`
+        );
+      } else {
+        setError(mensaje);
+      }
       setControlsVisible(true);
     };
 
@@ -447,12 +474,32 @@ export function ReproductorAnimeExterno({
         enableWorker: false,
         lowLatencyMode: false,
         startPosition,
-        manifestLoadingTimeOut: 10_000,
-        manifestLoadingMaxRetry: 1,
-        levelLoadingTimeOut: 8_000,
-        levelLoadingMaxRetry: 1,
-        fragLoadingTimeOut: 8_000,
-        fragLoadingMaxRetry: 1,
+        manifestLoadingTimeOut: 8_000,
+        manifestLoadingMaxRetry: source === "jkanime" ? 0 : 1,
+        levelLoadingTimeOut: 6_000,
+        levelLoadingMaxRetry: source === "jkanime" ? 0 : 1,
+        fragLoadingTimeOut: 6_000,
+        fragLoadingMaxRetry: source === "jkanime" ? 0 : 1,
+        ...(source === "jkanime"
+          ? {
+              fragLoadPolicy: {
+                default: {
+                  maxTimeToFirstByteMs: 6_000,
+                  maxLoadTimeMs: 8_000,
+                  timeoutRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 500 },
+                  errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 500 },
+                },
+              },
+              levelLoadPolicy: {
+                default: {
+                  maxTimeToFirstByteMs: 6_000,
+                  maxLoadTimeMs: 8_000,
+                  timeoutRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 500 },
+                  errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 500 },
+                },
+              },
+            }
+          : {}),
         // HentaiTV publica muchas pistas VTT en el maestro, pero su reproductor
         // oficial las deja fuera del parser de hls.js. Hacer lo mismo evita que
         // una pista opcional inválida detenga un episodio que ya cargó bien.
@@ -513,9 +560,16 @@ export function ReproductorAnimeExterno({
             Boolean(details.url && /\.(?:vtt|srt|ass)(?:[?#]|$)/i.test(details.url)));
         if (esSubtituloOpcionalHentaitv) return;
 
-        if (details.fatal) {
+        // Cuando un operador de internet bloquea nika.playmudos.com con certificado
+        // de portal cautivo, el navegador aborta en ~100ms con HTTP status 0.
+        // Cambiamos de inmediato en vez de agotar el timeout de 10 segundos.
+        const bloqueoRed =
+          details.type === Hls.ErrorTypes.NETWORK_ERROR &&
+          (!details.response || !details.response.code || details.response.code === 0);
+        if (details.fatal || (!progresoListoRef.current && source === "jkanime" && bloqueoRed)) {
           manejarFalloAntesDeIniciar(
-            `Esta fuente dejó de responder. Código: ${details.details || details.type}.`
+            `Esta fuente dejó de responder. Código: ${details.details || details.type}.`,
+            bloqueoRed
           );
         }
       });
@@ -664,7 +718,7 @@ export function ReproductorAnimeExterno({
     const position = currentRef.current;
     guardarProgreso(position, durationRef.current);
     if (androidPlayer) setSourcesVisible(false);
-    await cargar(nextSource.id, position);
+    await cargar(nextSource.id, position, true);
     if (androidPlayer) {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       setControlsVisible(false);
@@ -858,9 +912,19 @@ export function ReproductorAnimeExterno({
           className="relative z-40 shrink-0 border-t border-white/10 bg-black/95 px-3 pt-2 sm:px-6"
           style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
         >
-          {avisoFuente && !error && (
-            <div className="mb-2 rounded-md border border-accent/40 bg-accent/15 px-3 py-1.5 font-mono text-[11px] text-white/90">
-              {avisoFuente}
+          {(avisoFuente || data.aviso) && !error && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent/15 px-3 py-1.5 font-mono text-[11px] text-white/90">
+              <span>{data.aviso || avisoFuente}</span>
+              {data.aviso && data.url_original && (
+                <a
+                  href={data.url_original}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 font-bold text-accent underline"
+                >
+                  Abrir en {sourceName} ↗
+                </a>
+              )}
             </div>
           )}
 
@@ -871,7 +935,7 @@ export function ReproductorAnimeExterno({
                 type="button"
                 onClick={() => {
                   const mismoEpisodio = data.slug === slug && data.episode_number === episode;
-                  void cargar(mismoEpisodio ? data.selected_source : undefined, mismoEpisodio ? currentRef.current : undefined);
+                  void cargar(mismoEpisodio ? data.selected_source : undefined, mismoEpisodio ? currentRef.current : undefined, false);
                 }}
                 className="font-mono text-[11px] font-bold text-white underline"
               >
@@ -905,10 +969,13 @@ export function ReproductorAnimeExterno({
                     key={item.id}
                     type="button"
                     onClick={() => void cambiarFuente(item)}
+                    title={item.unavailable ? "Este servidor no respondió o restringe su inserción" : undefined}
                     className={`min-h-9 shrink-0 rounded-md border px-3.5 font-mono text-[11px] font-bold tracking-[0.08em] transition ${
                       item.id === data.selected_source
                         ? "border-accent bg-accent text-black"
-                        : "border-white/20 bg-white/5 text-white hover:border-line-strong"
+                        : item.unavailable
+                          ? "border-white/10 bg-white/[0.03] text-white/45 hover:border-white/25 hover:text-white/80"
+                          : "border-white/20 bg-white/5 text-white hover:border-line-strong"
                     }`}
                   >
                     {item.label}
@@ -1104,19 +1171,34 @@ export function ReproductorAnimeExterno({
         {error && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400/35 bg-red-950/75 px-4 py-3 text-sm">
             <span>{error}</span>
-            <button
-              type="button"
-              onClick={() => {
-                const mismoEpisodio = data?.slug === slug && data?.episode_number === episode;
-                if (mismoEpisodio && data?.selected_source) {
-                  fuentesFallidasRef.current.delete(data.selected_source);
-                }
-                void cargar(mismoEpisodio ? data?.selected_source : undefined, mismoEpisodio ? currentRef.current : undefined);
-              }}
-              className="font-mono text-[11px] font-bold text-white underline"
-            >
-              Reintentar
-            </button>
+            <div className="flex items-center gap-3">
+              {source !== "hentaitv" && data && (() => {
+                const alternativa = siguienteFuenteAlternativa(data.sources, fuentesFallidasRef.current);
+                if (!alternativa || alternativa.id === data.selected_source) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => void cambiarFuente(alternativa)}
+                    className="rounded bg-accent px-2.5 py-1 font-mono text-[11px] font-bold text-black"
+                  >
+                    Abrir {alternativa.label}
+                  </button>
+                );
+              })()}
+              <button
+                type="button"
+                onClick={() => {
+                  const mismoEpisodio = data?.slug === slug && data?.episode_number === episode;
+                  if (mismoEpisodio && data?.selected_source) {
+                    fuentesFallidasRef.current.delete(data.selected_source);
+                  }
+                  void cargar(mismoEpisodio ? data?.selected_source : undefined, mismoEpisodio ? currentRef.current : undefined, false);
+                }}
+                className="font-mono text-[11px] font-bold text-white underline"
+              >
+                Reintentar
+              </button>
+            </div>
           </div>
         )}
 

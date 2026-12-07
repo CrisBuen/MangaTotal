@@ -55,6 +55,7 @@ export interface FuenteEpisodioMundodonghua {
   id: "voe" | "filemoon" | "vidhide" | "streamwish";
   label: "VOE" | "Filemoon" | "VidHide" | "StreamWish";
   kind: "embed";
+  unavailable?: boolean;
 }
 
 export interface ReproduccionMundodonghua {
@@ -69,6 +70,7 @@ export interface ReproduccionMundodonghua {
   poster_url: string | null;
   sources: FuenteEpisodioMundodonghua[];
   selected_source: string;
+  aviso?: string | null;
   playback: { kind: "embed"; url: string };
   url_original: string;
 }
@@ -136,25 +138,48 @@ export function decodificarEntidades(texto: string): string {
     });
 }
 
-/** Desempaqueta bloques protegidos con el compresor Dean Edwards Packer. */
+function codificarRadixPacker(valor: number, radix: number): string {
+  const prefijo = valor < radix ? "" : codificarRadixPacker(Math.floor(valor / radix), radix);
+  const resto = valor % radix;
+  return prefijo + (resto > 35 ? String.fromCharCode(resto + 29) : resto.toString(36));
+}
+
+/**
+ * Desempaqueta bloques protegidos con el compresor Dean Edwards Packer
+ * (tanto el formato con `,0,{})` de MundoDonghua como el sin cola de VidHide/StreamWish)
+ * mediante sustitución pura de tokens, sin ejecutar JavaScript remoto.
+ */
 export function desempaquetarDeanEdwards(texto: string): string[] {
   const bloques: string[] = [];
   const regex =
-    /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[rd]\s*\)[\s\S]*?\.split\s*\(\s*['"]\|['"]\s*\)\s*,\s*0\s*,\s*\{?\s*\}?\s*\)\s*\)/g;
+    /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[rd]\s*\)\s*\{[\s\S]*?\}\s*\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"])((?:\\.|(?!\5)[^\\])*)\5\.split\s*\(\s*['"]\|['"]\s*\)\s*(?:,\s*0\s*,\s*\{\s*\}\s*)?\)\s*\)/g;
 
   let match: RegExpExecArray | null;
   while ((match = regex.exec(texto)) !== null) {
-    const codigo = match[0];
     try {
-      // Reemplazamos el 'eval(' inicial por '(' para que la función anónima retorne 'p'
-      // como cadena de texto en vez de ejecutarla en el entorno global.
-      const invocacion = codigo.replace(/^eval\s*\(/, "(");
-      // eslint-disable-next-line @typescript-eslint/no-implied-eval
-      const ejecutor = new Function("return " + invocacion);
-      const decodificado = ejecutor();
-      if (typeof decodificado === "string") {
-        bloques.push(decodificado);
+      let payload = match[2]
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "\r")
+        .replace(/\\([\\'"])/g, "$1");
+      const radix = Number(match[3]);
+      const count = Number(match[4]);
+      const diccionario = match[6]
+        .replace(/\\([\\'"])/g, "$1")
+        .split("|");
+      if (!Number.isFinite(radix) || radix < 2 || radix > 62 || !Number.isFinite(count) || count > 20_000) {
+        continue;
       }
+
+      const mapa = new Map<string, string>();
+      for (let i = 0; i < count; i += 1) {
+        const palabra = diccionario[i];
+        if (palabra) {
+          mapa.set(codificarRadixPacker(i, radix), palabra);
+        }
+      }
+
+      payload = payload.replace(/\b[0-9a-zA-Z_]+\b/g, (token) => mapa.get(token) ?? token);
+      bloques.push(payload);
     } catch {
       // Si un bloque individual falla al desempaquetarse se ignora para no cortar los demás.
     }
@@ -431,23 +456,77 @@ export async function fichaMundodonghua(
  * Resuelve la reproducción oficial de un episodio de MundoDonghua.
  * Desempaqueta los scripts de Dean Edwards y extrae los servidores permitidos (VOE, Filemoon, VidHide, StreamWish).
  */
+interface ServidorMundodonghuaInterno {
+  id: FuenteEpisodioMundodonghua["id"];
+  label: FuenteEpisodioMundodonghua["label"];
+  url: string;
+}
+
 /**
- * Comprueba solo las cabeceras HTTP de un embed (sin descargar el cuerpo ni
- * bytes de video) para descartar enlaces muertos (404/410) al elegir el
- * servidor inicial por defecto. Si el host responde 403/timeout desde el
- * servidor, se asume disponible para que lo intente el navegador del usuario.
+ * Comprueba la disponibilidad real de un embed remoto sin descargar video:
+ * - Descarta respuestas 404/410 y páginas HTTP 200 de VidHide/StreamWish con
+ *   aviso de archivo eliminado/expirado.
+ * - En VidHide (morencius) y StreamWish (embedwish), verifica las cabeceras del
+ *   manifiesto que carga JWPlayer (hls4 || hls3 || hls2) para detectar CDNs
+ *   caídos o con timeout antes de mostrar un reproductor congelado en 0s.
+ * - Marca Filemoon (bysekoze.com) como no disponible para incrustación externa
+ *   por la restricción de dominio del propietario.
  */
-async function embedRemotoDisponible(url: string): Promise<boolean> {
+async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Promise<boolean> {
+  if (servidor.id === "filemoon") {
+    return false;
+  }
+
   try {
-    const res = await fetch(url, {
+    const res = await fetch(servidor.url, {
       method: "GET",
       headers: { "User-Agent": UA },
       redirect: "follow",
       cache: "no-store",
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(2200),
     });
-    void res.body?.cancel();
-    return res.status !== 404 && res.status !== 410;
+    if (res.status >= 400) {
+      void res.body?.cancel();
+      return false;
+    }
+
+    const html = (await res.text()).slice(0, 32_768);
+    if (
+      /file is no longer available|expired or has been deleted|file not found|404 - not found|no encontrado|solo permite que su reproductor se incruste/i.test(
+        html
+      )
+    ) {
+      return false;
+    }
+
+    if (servidor.id === "vidhide" || servidor.id === "streamwish") {
+      const bloques = desempaquetarDeanEdwards(html);
+      const combinado = bloques.join("\n");
+      const hls4 = /"hls4"\s*:\s*"([^"]+)"/i.exec(combinado)?.[1];
+      const hls3 = /"hls3"\s*:\s*"([^"]+)"/i.exec(combinado)?.[1];
+      const hls2 = /"hls2"\s*:\s*"([^"]+)"/i.exec(combinado)?.[1];
+      // JWPlayer usa `links.hls4 || links.hls3 || links.hls2`; StreamWish suele
+      // publicar hls4 como ruta relativa (/stream/.../master.m3u8) sobre su propio origen.
+      const streamCruda = hls4 || hls3 || hls2;
+      if (streamCruda) {
+        try {
+          const streamUrl = new URL(streamCruda, servidor.url).toString();
+          const streamRes = await fetch(streamUrl, {
+            method: "GET",
+            headers: { "User-Agent": UA, Referer: servidor.url },
+            redirect: "follow",
+            cache: "no-store",
+            signal: AbortSignal.timeout(1800),
+          });
+          void streamRes.body?.cancel();
+          if (streamRes.status >= 400) return false;
+        } catch {
+          return false;
+        }
+      }
+    }
+
+    return true;
   } catch {
     return true;
   }
@@ -493,7 +572,7 @@ export async function reproduccionMundodonghua(
   const bloquesDesempaquetados = desempaquetarDeanEdwards(html);
 
   // Mapeo de servidores soportados
-  const servidoresEncontrados: { id: FuenteEpisodioMundodonghua["id"]; label: FuenteEpisodioMundodonghua["label"]; url: string }[] = [];
+  const servidoresEncontrados: ServidorMundodonghuaInterno[] = [];
 
   // Analizamos tanto el HTML directo como los bloques de código desempaquetados
   const textosParaAnalizar = [html, ...bloquesDesempaquetados];
@@ -551,30 +630,42 @@ export async function reproduccionMundodonghua(
     throw new ErrorMundodonghua("No se encontraron servidores de video compatibles para este episodio", 502);
   }
 
-  // Prioridad por defecto: VidHide > VOE > StreamWish > Filemoon.
-  // Los tres primeros cargan directo desde su propio reproductor sin proxy ni
-  // bloqueos de dominio (bysekoze.com suele restringir dominios autorizados).
-  // Si el usuario no pidió un servidor puntual, omitimos los que devuelven 404.
-  const prioridad: FuenteEpisodioMundodonghua["id"][] = ["vidhide", "voe", "streamwish", "filemoon"];
+  // Prioridad por defecto: VOE > StreamWish > VidHide > Filemoon, ordenando primero
+  // los que pasaron la comprobación de disponibilidad en origen.
+  const prioridad: FuenteEpisodioMundodonghua["id"][] = ["voe", "streamwish", "vidhide", "filemoon"];
   servidoresEncontrados.sort((a, b) => prioridad.indexOf(a.id) - prioridad.indexOf(b.id));
 
-  let seleccionada =
-    (sourceId && servidoresEncontrados.find((s) => s.id === sourceId)) ||
-    servidoresEncontrados[0];
+  const estados = await Promise.all(servidoresEncontrados.map((s) => embedRemotoDisponible(s)));
+  const disponiblesMap = new Map<string, boolean>(
+    servidoresEncontrados.map((s, idx) => [s.id, estados[idx]])
+  );
 
-  if (!sourceId && servidoresEncontrados.length > 1) {
-    for (const candidato of servidoresEncontrados) {
-      if (await embedRemotoDisponible(candidato.url)) {
-        seleccionada = candidato;
-        break;
-      }
-    }
-  }
+  const ordenados = [...servidoresEncontrados].sort((a, b) => {
+    const da = disponiblesMap.get(a.id) ? 0 : 1;
+    const db = disponiblesMap.get(b.id) ? 0 : 1;
+    if (da !== db) return da - db;
+    return prioridad.indexOf(a.id) - prioridad.indexOf(b.id);
+  });
 
-  const sources: FuenteEpisodioMundodonghua[] = servidoresEncontrados.map((s) => ({
+  const seleccionada =
+    (sourceId && ordenados.find((s) => s.id === sourceId)) ||
+    ordenados[0];
+
+  const hayAlgunDisponible = ordenados.some((s) => disponiblesMap.get(s.id));
+  const seleccionadaDisponible = disponiblesMap.get(seleccionada.id) ?? false;
+  const aviso = !hayAlgunDisponible
+    ? "Ningún servidor externo de MundoDonghua respondió para este episodio (VOE/VidHide/StreamWish sin señal o Filemoon restringe su inserción). Probá otro episodio o miralo directo en MundoDonghua."
+    : !seleccionadaDisponible
+      ? seleccionada.id === "filemoon"
+        ? "Filemoon restringe su reproducción fuera de MundoDonghua. Elegí otro servidor disponible en la barra inferior."
+        : `${seleccionada.label} no respondió en su servidor de origen para este episodio. Probá otro servidor de la barra inferior.`
+      : null;
+
+  const sources: FuenteEpisodioMundodonghua[] = ordenados.map((s) => ({
     id: s.id,
     label: s.label,
     kind: "embed",
+    unavailable: !disponiblesMap.get(s.id),
   }));
 
   return {
@@ -589,6 +680,7 @@ export async function reproduccionMundodonghua(
     poster_url: null,
     sources,
     selected_source: seleccionada.id,
+    aviso,
     playback: {
       kind: "embed",
       // Todos los reproductores se sirven directamente desde su proveedor remoto

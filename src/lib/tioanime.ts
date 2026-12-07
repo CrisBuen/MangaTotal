@@ -53,6 +53,7 @@ export interface FuenteEpisodioTioanime {
   id: "yourupload" | "mega" | "voe";
   label: "YourUpload" | "Mega" | "VOE";
   kind: "embed";
+  unavailable?: boolean;
 }
 
 export interface ReproduccionTioanime {
@@ -67,6 +68,7 @@ export interface ReproduccionTioanime {
   poster_url: string | null;
   sources: FuenteEpisodioTioanime[];
   selected_source: string;
+  aviso?: string | null;
   playback: { kind: "embed"; url: string };
   url_original: string;
 }
@@ -411,21 +413,84 @@ function fuentePermitida(labelCrudo: unknown, urlCruda: unknown): FuenteInterna 
 }
 
 /**
- * Comprueba solo las cabeceras HTTP de un embed (sin descargar el cuerpo ni
- * bytes de video) para evitar abrir de entrada un enlace 404/410 cuando hay
- * otros servidores disponibles. Ante timeout o 403 se deja pasar al navegador.
+ * Comprueba la disponibilidad real de cada fuente externa de TioAnime sin
+ * descargar ni retransmitir bytes de video:
+ * - VOE: descarta 404/410 o página de archivo no encontrado.
+ * - Mega: consulta solo el estado del archivo en la API pública ([-6], [-9],
+ *   etc. indican archivos borrados aunque /embed devuelva HTTP 200).
+ * - YourUpload: comprueba la existencia del enlace MP4 y realiza un HEAD corto
+ *   sobre vidcache.net para detectar puertos caídos antes de abrir pantalla negra.
  */
-async function embedTioanimeDisponible(url: string): Promise<boolean> {
+async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean> {
+  if (fuente.id === "mega") {
+    const fileId = /\/embed\/!?([a-zA-Z0-9_-]+)/.exec(fuente.url)?.[1];
+    if (!fileId) return false;
+    try {
+      const res = await fetch("https://g.api.mega.co.nz/cs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": UA },
+        body: JSON.stringify([{ a: "g", p: fileId }]),
+        cache: "no-store",
+        signal: AbortSignal.timeout(1800),
+      });
+      if (!res.ok) return true;
+      const body = (await res.text()).trim();
+      return !/^\[-\d+/.test(body);
+    } catch {
+      return true;
+    }
+  }
+
+  if (fuente.id === "yourupload") {
+    try {
+      const res = await fetch(fuente.url, {
+        method: "GET",
+        headers: { "User-Agent": UA },
+        redirect: "follow",
+        cache: "no-store",
+        signal: AbortSignal.timeout(2200),
+      });
+      if (res.status >= 400) {
+        void res.body?.cancel();
+        return false;
+      }
+      const html = (await res.text()).slice(0, 16_384);
+      const fileUrl =
+        /\bfile\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i.exec(html)?.[1] ??
+        /property=["']og:video["'][^>]+content=["']([^'"]+)["']/i.exec(html)?.[1];
+      if (!fileUrl || /no video|not found/i.test(html)) return false;
+
+      try {
+        const headRes = await fetch(fileUrl, {
+          method: "HEAD",
+          headers: { "User-Agent": UA, Referer: "https://www.yourupload.com/" },
+          redirect: "follow",
+          cache: "no-store",
+          signal: AbortSignal.timeout(1600),
+        });
+        return headRes.status < 400;
+      } catch {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+
   try {
-    const res = await fetch(url, {
+    const res = await fetch(fuente.url, {
       method: "GET",
       headers: { "User-Agent": UA },
       redirect: "follow",
       cache: "no-store",
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(2200),
     });
-    void res.body?.cancel();
-    return res.status !== 404 && res.status !== 410;
+    if (res.status >= 400) {
+      void res.body?.cancel();
+      return false;
+    }
+    const html = (await res.text()).slice(0, 16_384);
+    return !/404 - not found|file not found|no encontrado/i.test(html);
   } catch {
     return true;
   }
@@ -463,15 +528,31 @@ export async function reproduccionTioanime(
     throw new ErrorTioanime("TioAnime no devolvio YourUpload, Mega ni VOE para este episodio");
   }
 
-  let elegida = fuentes.find((fuente) => fuente.id === fuenteElegida) ?? fuentes[0];
-  if (!fuenteElegida && fuentes.length > 1) {
-    for (const candidata of fuentes) {
-      if (await embedTioanimeDisponible(candidata.url)) {
-        elegida = candidata;
-        break;
-      }
-    }
-  }
+  const estados = await Promise.all(fuentes.map((fuente) => embedTioanimeDisponible(fuente)));
+  const disponiblesMap = new Map<string, boolean>(
+    fuentes.map((fuente, idx) => [fuente.id, estados[idx]])
+  );
+
+  const ordenadas = [...fuentes].sort((a, b) => {
+    const da = disponiblesMap.get(a.id) ? 0 : 1;
+    const db = disponiblesMap.get(b.id) ? 0 : 1;
+    if (da !== db) return da - db;
+    return (prioridades.get(a.id) ?? 9) - (prioridades.get(b.id) ?? 9);
+  });
+
+  const elegida = ordenadas.find((fuente) => fuente.id === fuenteElegida) ?? ordenadas[0];
+  const hayDisponible = ordenadas.some((fuente) => disponiblesMap.get(fuente.id));
+  const elegidaDisponible = disponiblesMap.get(elegida.id) ?? false;
+  const aviso = !hayDisponible
+    ? "Ningún servidor externo de TioAnime respondió para este episodio. Probá otro episodio o miralo directo en TioAnime."
+    : !elegidaDisponible
+      ? elegida.id === "mega"
+        ? "Mega eliminó o dejó inaccesible este archivo en origen. Probá otro servidor disponible en la barra inferior."
+        : elegida.id === "yourupload"
+          ? "El servidor de video de YourUpload (vidcache.net:8161) no responde o expiró. Probá otro servidor disponible en la barra inferior."
+          : "VOE no respondió para este episodio. Probá otro servidor disponible en la barra inferior."
+      : null;
+
   const playback: ReproduccionTioanime["playback"] = { kind: "embed", url: elegida.url };
   const poster = absolutoSeguro(`/uploads/thumbs/${ficha.id}.jpg`, ["/uploads/thumbs/"]);
 
@@ -488,8 +569,14 @@ export async function reproduccionTioanime(
     episode_number: episodio,
     episode_title: episodeTitle,
     poster_url: poster,
-    sources: fuentes.map(({ id, label, kind }) => ({ id, label, kind })),
+    sources: ordenadas.map(({ id, label, kind }) => ({
+      id,
+      label,
+      kind,
+      unavailable: !disponiblesMap.get(id),
+    })),
     selected_source: elegida.id,
+    aviso,
     playback,
     url_original: urlOriginal,
   };

@@ -70,6 +70,7 @@ export interface FuenteEpisodioJkanime {
   id: string;
   label: string;
   kind: "hls" | "embed";
+  unavailable?: boolean;
 }
 
 export interface ReproduccionJkanime {
@@ -84,6 +85,7 @@ export interface ReproduccionJkanime {
   poster_url: string | null;
   sources: FuenteEpisodioJkanime[];
   selected_source: string;
+  aviso?: string | null;
   playback:
     | { kind: "hls"; manifest: string }
     | { kind: "embed"; url: string };
@@ -598,6 +600,9 @@ function fuentesDeEpisodio(html: string): FuenteInterna[] {
     try {
       const url = new URL(src, JKANIME_WEB);
       if (url.origin !== JKANIME_WEB || !url.pathname.startsWith("/jkplayer/")) continue;
+      // /jkplayer/jk (Desuka) entrega MP4 ligado a la IP del solicitante y rechaza
+      // incrustación externa, por lo que no puede reproducirse ni como HLS ni en iframe.
+      if (url.pathname === "/jkplayer/jk") continue;
       playerUrls.set(indice, url.toString());
     } catch {
       // una fuente rota no debe impedir que carguen las demás
@@ -772,25 +777,29 @@ function limpiarRemoteBase64(remote: string): string {
   return remote;
 }
 
+const PRIORIDAD_HLS_JKANIME = ["tengu", "desu", "magi"];
 const PRIORIDAD_EMBED_JKANIME = [
   "voe",
   "streamwish",
   "mega",
-  "filemoon",
   "mp4upload",
   "mixdrop",
   "streamtape",
+  "filemoon",
   "doodstream",
 ];
 
 function pesoRespaldoJkanime(fuente: FuenteInterna): number {
-  if (fuente.kind === "hls") return -1;
   const nombre = fuente.label.trim().toLowerCase();
+  if (fuente.kind === "hls") {
+    const idx = PRIORIDAD_HLS_JKANIME.indexOf(nombre);
+    return idx === -1 ? 10 : idx;
+  }
   // Mediafire abre una página de descarga y no un reproductor embebido:
   // queda al final para que nunca sea el respaldo automático si hay embeds reales.
   if (nombre === "mediafire") return 999;
   const idx = PRIORIDAD_EMBED_JKANIME.indexOf(nombre);
-  return idx === -1 ? 50 : idx;
+  return 100 + (idx === -1 ? 50 : idx);
 }
 
 /**
@@ -812,8 +821,11 @@ export async function reproduccionJkanime(
 
   const fuentes = fuentesDeEpisodio(html);
   if (fuentes.length === 0) throw new ErrorJkanime("JKAnime no devolvió fuentes para este episodio");
+  // Preferimos Tengu cuando está disponible (usa otro CDN no bloqueado por
+  // operadores locales), luego Desu y el resto según prioridad de respaldo.
   let elegida =
     fuentes.find((fuente) => fuente.id === sourceId) ??
+    fuentes.find((fuente) => fuente.label.toLowerCase() === "tengu") ??
     fuentes.find((fuente) => fuente.label.toLowerCase() === "desu") ??
     fuentes[0];
 
