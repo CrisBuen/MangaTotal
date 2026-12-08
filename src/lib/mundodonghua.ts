@@ -7,7 +7,7 @@
  * - Reproductor (/ver/{slug}/{episodio}) extrayendo los iframes oficiales de VOE, Filemoon,
  *   VidHide y StreamWish mediante desempaquetado de scripts de Dean Edwards.
  * - Sin descargar ni retransmitir video en Vercel para preservar cuotas de CPU.
- * - Reproductor embebido con sandbox estricto para evitar ventanas emergentes, redirecciones y bloqueos.
+ * - Reproductores oficiales cargados directamente desde el navegador.
  */
 
 export const MUNDODONGHUA_NOMBRE = "MundoDonghua";
@@ -52,8 +52,8 @@ export interface FichaMundodonghua {
 }
 
 export interface FuenteEpisodioMundodonghua {
-  id: "voe" | "filemoon" | "vidhide" | "streamwish";
-  label: "VOE" | "Filemoon" | "VidHide" | "StreamWish";
+  id: "vg" | "voe" | "filemoon" | "vidhide" | "streamwish";
+  label: "VG" | "VOE" | "Filemoon" | "VidHide" | "StreamWish";
   kind: "embed";
   unavailable?: boolean;
 }
@@ -472,7 +472,7 @@ interface ServidorMundodonghuaInterno {
  * - Marca Filemoon (bysekoze.com) como no disponible para incrustación externa
  *   por la restricción de dominio del propietario.
  */
-async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Promise<boolean> {
+async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Promise<boolean | null> {
   if (servidor.id === "filemoon") {
     return false;
   }
@@ -487,7 +487,7 @@ async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Pro
     });
     if (res.status >= 400) {
       void res.body?.cancel();
-      return false;
+      return res.status === 404 || res.status === 410 ? false : null;
     }
 
     const html = (await res.text()).slice(0, 32_768);
@@ -519,16 +519,16 @@ async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Pro
             signal: AbortSignal.timeout(1800),
           });
           void streamRes.body?.cancel();
-          if (streamRes.status >= 400) return false;
+          if (streamRes.status >= 400) return null;
         } catch {
-          return false;
+          return null;
         }
       }
     }
 
     return true;
   } catch {
-    return true;
+    return null;
   }
 }
 
@@ -594,6 +594,9 @@ export async function reproduccionMundodonghua(
   };
 
   for (const texto of textosParaAnalizar) {
+    const vg = texto.match(/https:\/\/vgembed\.com\/e\/[a-zA-Z0-9_-]+/i);
+    if (vg) agregarServidor("vg", "VG", vg[0]);
+
     // VOE
     const voeMatch = texto.match(/https:\/\/(?:[a-zA-Z0-9-]+\.)?voe\.sx\/e\/[a-zA-Z0-9_-]+/i);
     if (voeMatch) {
@@ -632,17 +635,18 @@ export async function reproduccionMundodonghua(
 
   // Prioridad por defecto: VOE > StreamWish > VidHide > Filemoon, ordenando primero
   // los que pasaron la comprobación de disponibilidad en origen.
-  const prioridad: FuenteEpisodioMundodonghua["id"][] = ["voe", "streamwish", "vidhide", "filemoon"];
+  const prioridad: FuenteEpisodioMundodonghua["id"][] = ["voe", "vg", "streamwish", "vidhide", "filemoon"];
   servidoresEncontrados.sort((a, b) => prioridad.indexOf(a.id) - prioridad.indexOf(b.id));
 
   const estados = await Promise.all(servidoresEncontrados.map((s) => embedRemotoDisponible(s)));
-  const disponiblesMap = new Map<string, boolean>(
+  const disponiblesMap = new Map<string, boolean | null>(
     servidoresEncontrados.map((s, idx) => [s.id, estados[idx]])
   );
 
+  const ordenEstado = (estado: boolean | null | undefined) => estado === true ? 0 : estado === false ? 2 : 1;
   const ordenados = [...servidoresEncontrados].sort((a, b) => {
-    const da = disponiblesMap.get(a.id) ? 0 : 1;
-    const db = disponiblesMap.get(b.id) ? 0 : 1;
+    const da = ordenEstado(disponiblesMap.get(a.id));
+    const db = ordenEstado(disponiblesMap.get(b.id));
     if (da !== db) return da - db;
     return prioridad.indexOf(a.id) - prioridad.indexOf(b.id);
   });
@@ -651,10 +655,10 @@ export async function reproduccionMundodonghua(
     (sourceId && ordenados.find((s) => s.id === sourceId)) ||
     ordenados[0];
 
-  const hayAlgunDisponible = ordenados.some((s) => disponiblesMap.get(s.id));
-  const seleccionadaDisponible = disponiblesMap.get(seleccionada.id) ?? false;
+  const hayAlgunDisponible = ordenados.some((s) => disponiblesMap.get(s.id) !== false);
+  const seleccionadaDisponible = disponiblesMap.get(seleccionada.id) !== false;
   const aviso = !hayAlgunDisponible
-    ? "Ningún servidor externo de MundoDonghua respondió para este episodio (VOE/VidHide/StreamWish sin señal o Filemoon restringe su inserción). Probá otro episodio o miralo directo en MundoDonghua."
+    ? "Los reproductores publicados para este episodio no están disponibles. Podés abrir el episodio en MundoDonghua."
     : !seleccionadaDisponible
       ? seleccionada.id === "filemoon"
         ? "Filemoon restringe su reproducción fuera de MundoDonghua. Elegí otro servidor disponible en la barra inferior."
@@ -665,7 +669,7 @@ export async function reproduccionMundodonghua(
     id: s.id,
     label: s.label,
     kind: "embed",
-    unavailable: !disponiblesMap.get(s.id),
+    unavailable: disponiblesMap.get(s.id) === false,
   }));
 
   return {

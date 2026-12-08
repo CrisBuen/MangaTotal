@@ -66,7 +66,7 @@ export interface ReproduccionTioanime {
   episode_number: string;
   episode_title: string;
   poster_url: string | null;
-  sources: FuenteEpisodioTioanime[];
+  sources: Array<{ id: string; label: string; kind: "embed"; unavailable: boolean }>;
   selected_source: string;
   aviso?: string | null;
   playback: { kind: "embed"; url: string };
@@ -421,7 +421,7 @@ function fuentePermitida(labelCrudo: unknown, urlCruda: unknown): FuenteInterna 
  * - YourUpload: comprueba la existencia del enlace MP4 y realiza un HEAD corto
  *   sobre vidcache.net para detectar puertos caídos antes de abrir pantalla negra.
  */
-async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean> {
+async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean | null> {
   if (fuente.id === "mega") {
     const fileId = /\/embed\/!?([a-zA-Z0-9_-]+)/.exec(fuente.url)?.[1];
     if (!fileId) return false;
@@ -433,11 +433,11 @@ async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean> 
         cache: "no-store",
         signal: AbortSignal.timeout(1800),
       });
-      if (!res.ok) return true;
+      if (!res.ok) return null;
       const body = (await res.text()).trim();
       return !/^\[-\d+/.test(body);
     } catch {
-      return true;
+      return null;
     }
   }
 
@@ -452,13 +452,14 @@ async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean> 
       });
       if (res.status >= 400) {
         void res.body?.cancel();
-        return false;
+        return res.status === 404 || res.status === 410 ? false : null;
       }
       const html = (await res.text()).slice(0, 16_384);
       const fileUrl =
         /\bfile\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i.exec(html)?.[1] ??
         /property=["']og:video["'][^>]+content=["']([^'"]+)["']/i.exec(html)?.[1];
-      if (!fileUrl || /no video|not found/i.test(html)) return false;
+      if (/file not found|video (?:was |has been )?deleted/i.test(html)) return false;
+      if (!fileUrl || !/^https:\/\/(?:[a-z0-9-]+\.)*vidcache\.net(?::[0-9]+)?\//i.test(fileUrl)) return null;
 
       try {
         const headRes = await fetch(fileUrl, {
@@ -468,12 +469,12 @@ async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean> 
           cache: "no-store",
           signal: AbortSignal.timeout(1600),
         });
-        return headRes.status < 400;
+        return headRes.ok ? true : null;
       } catch {
-        return false;
+        return null;
       }
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -487,12 +488,12 @@ async function embedTioanimeDisponible(fuente: FuenteInterna): Promise<boolean> 
     });
     if (res.status >= 400) {
       void res.body?.cancel();
-      return false;
+      return res.status === 404 || res.status === 410 ? false : null;
     }
     const html = (await res.text()).slice(0, 16_384);
     return !/404 - not found|file not found|no encontrado/i.test(html);
   } catch {
-    return true;
+    return null;
   }
 }
 
@@ -528,29 +529,26 @@ export async function reproduccionTioanime(
     throw new ErrorTioanime("TioAnime no devolvio YourUpload, Mega ni VOE para este episodio");
   }
 
-  const estados = await Promise.all(fuentes.map((fuente) => embedTioanimeDisponible(fuente)));
-  const disponiblesMap = new Map<string, boolean>(
-    fuentes.map((fuente, idx) => [fuente.id, estados[idx]])
-  );
-
-  const ordenadas = [...fuentes].sort((a, b) => {
-    const da = disponiblesMap.get(a.id) ? 0 : 1;
-    const db = disponiblesMap.get(b.id) ? 0 : 1;
-    if (da !== db) return da - db;
-    return (prioridades.get(a.id) ?? 9) - (prioridades.get(b.id) ?? 9);
-  });
-
+  // TioAnime puede publicar dos archivos distintos con la misma etiqueta.
+  // Cada botón debe conservar su URL y el resultado de su propia comprobación.
+  const unicas = fuentes.filter((f, i) => fuentes.findIndex((otra) => otra.url === f.url) === i);
+  const opciones = await Promise.all(unicas.map(async (fuente, i) => {
+    const numero = unicas.slice(0, i).filter((otra) => otra.id === fuente.id).length + 1;
+    const disponible = await embedTioanimeDisponible(fuente);
+    return {
+      ...fuente,
+      id: numero === 1 ? fuente.id : `${fuente.id}-${numero}`,
+      label: numero === 1 ? fuente.label : `${fuente.label} ${numero}`,
+      disponible,
+      orden: disponible === true ? 0 : disponible === false ? 2 : 1,
+    };
+  }));
+  const ordenadas = opciones.sort((a, b) => a.orden - b.orden);
   const elegida = ordenadas.find((fuente) => fuente.id === fuenteElegida) ?? ordenadas[0];
-  const hayDisponible = ordenadas.some((fuente) => disponiblesMap.get(fuente.id));
-  const elegidaDisponible = disponiblesMap.get(elegida.id) ?? false;
-  const aviso = !hayDisponible
-    ? "Ningún servidor externo de TioAnime respondió para este episodio. Probá otro episodio o miralo directo en TioAnime."
-    : !elegidaDisponible
-      ? elegida.id === "mega"
-        ? "Mega eliminó o dejó inaccesible este archivo en origen. Probá otro servidor disponible en la barra inferior."
-        : elegida.id === "yourupload"
-          ? "El servidor de video de YourUpload (vidcache.net:8161) no responde o expiró. Probá otro servidor disponible en la barra inferior."
-          : "VOE no respondió para este episodio. Probá otro servidor disponible en la barra inferior."
+  const aviso = elegida.disponible === false
+    ? `${elegida.label} no tiene este episodio disponible. Probá otra fuente o abrilo en TioAnime.`
+    : elegida.disponible === null
+      ? `No se pudo confirmar el video de ${elegida.label}. Si no inicia, podés elegir otra fuente.`
       : null;
 
   const playback: ReproduccionTioanime["playback"] = { kind: "embed", url: elegida.url };
@@ -569,11 +567,11 @@ export async function reproduccionTioanime(
     episode_number: episodio,
     episode_title: episodeTitle,
     poster_url: poster,
-    sources: ordenadas.map(({ id, label, kind }) => ({
+    sources: ordenadas.map(({ id, label, kind, disponible }) => ({
       id,
       label,
       kind,
-      unavailable: !disponiblesMap.get(id),
+      unavailable: disponible === false,
     })),
     selected_source: elegida.id,
     aviso,

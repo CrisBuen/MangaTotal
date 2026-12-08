@@ -246,6 +246,8 @@ const hlsSimulado = `export default class Hls {
       console.log("OK invitado: reproduce sin consultar ni modificar progreso de cuenta");
       await abrir("?kind=embed");
       await page.locator("iframe").waitFor();
+      // Una página de error dispara load igual que un reproductor válido.
+      await page.waitForTimeout(1200);
       await page.evaluate(() => { window.dispatchEvent(new Event("pagehide")); window.__qa.unmount(); });
       assert.deepEqual(await page.evaluate(() => window.__qa.patches), []);
       console.log("OK iframe alternativo: no inventa ni borra el minuto del reproductor nativo");

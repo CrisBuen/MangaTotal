@@ -76,7 +76,7 @@ function siguienteFuenteAlternativa(
   // Mediafire abre una página de descarga y no un reproductor embebido,
   // así que se excluye del cambio automático (sigue disponible al clic manual).
   const disponibles = sources.filter(
-    (item) => !fallidas.has(item.id) && item.label.trim().toLowerCase() !== "mediafire"
+    (item) => !item.unavailable && !fallidas.has(item.id) && item.label.trim().toLowerCase() !== "mediafire"
   );
   if (disponibles.length === 0) return null;
 
@@ -216,6 +216,8 @@ export function ReproductorAnimeExterno({
   const [data, setData] = useState<Reproduccion | null>(null);
   const [loading, setLoading] = useState(true);
   const [mediaReady, setMediaReady] = useState(false);
+  const [intentoEmbed, setIntentoEmbed] = useState(0);
+  const [probarEnDispositivo, setProbarEnDispositivo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [avisoFuente, setAvisoFuente] = useState<string | null>(null);
   const [startPosition, setStartPosition] = useState(0);
@@ -237,11 +239,11 @@ export function ReproductorAnimeExterno({
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [androidPlayer, setAndroidPlayer] = useState(false);
 
-  const guardarProgreso = useCallback((position: number, total: number, apertura = false): Promise<void> => {
+  const guardarProgreso = useCallback((position: number, total: number, explicito = false): Promise<void> => {
     const info = dataRef.current;
     // load()/destroy() también emiten pause y timeupdate en cero. Hasta
     // restaurar el reloj no deben reemplazar el progreso que vino de la API.
-    if (!info || info.guest || (!progresoListoRef.current && !apertura)) return Promise.resolve();
+    if (!info || info.guest || (!progresoListoRef.current && !explicito)) return Promise.resolve();
     const pos = Math.max(0, Math.round(position));
     const dur = Math.max(0, Math.round(total));
     lastSavedRef.current = pos;
@@ -287,6 +289,7 @@ export function ReproductorAnimeExterno({
       try {
         const params = new URLSearchParams();
         if (sourceId) params.set("source", sourceId);
+        if (source === "jkanime" && manual) params.set("alternativa", "1");
         const suffix = params.size ? `?${params}` : "";
         const res = await fetch(
           `/api/anime/${source}/${encodeURIComponent(slug)}/${encodeURIComponent(episode)}${suffix}`,
@@ -325,10 +328,15 @@ export function ReproductorAnimeExterno({
         setStartPosition(inicio);
         setCurrentTime(inicio);
         setData(next as Reproduccion);
+        if (next.aviso && next.playback.kind === "hls") setAvisoFuente(next.aviso);
         // Crea el historial apenas se abre el episodio. Así también queda
         // registrado si la persona sale antes del primer guardado periódico.
         if (registrarApertura) guardarProgreso(0, 0, true);
-        if (next.playback.kind === "embed") setMediaReady(false);
+        if (next.playback.kind === "embed") {
+          setMediaReady(false);
+          setProbarEnDispositivo(false);
+          setIntentoEmbed(carga);
+        }
       } catch (err) {
         if (carga === cargaRef.current) setError(err instanceof Error ? err.message : "No se pudo cargar el episodio");
       } finally {
@@ -366,7 +374,7 @@ export function ReproductorAnimeExterno({
     const carga = cargaRef.current;
 
     let falloProcesado = false;
-    const manejarFalloAntesDeIniciar = (mensaje: string, bloqueoRed = false) => {
+    const manejarFalloAntesDeIniciar = (mensaje: string) => {
       if (carga !== cargaRef.current || falloProcesado) return;
       falloProcesado = true;
       terminarEspera();
@@ -394,24 +402,14 @@ export function ReproductorAnimeExterno({
           const siguiente = siguienteFuenteAlternativa(data.sources, fuentesFallidasRef.current);
           if (siguiente) {
             const etiquetaFallida = esDesuOMagi ? "Desu/Magi" : actualLabel;
-            setAvisoFuente(
-              bloqueoRed
-                ? `${etiquetaFallida} está bloqueado en tu red. Cambiando a ${siguiente.label}…`
-                : `${etiquetaFallida} no respondió. Cambiando a ${siguiente.label}…`
-            );
+            setAvisoFuente(`${etiquetaFallida} no respondió. Cambiando a ${siguiente.label}…`);
             void cargar(siguiente.id, currentRef.current, false);
             return;
           }
         }
       }
 
-      if (esDesuOMagi && bloqueoRed) {
-        setError(
-          `${actualLabel} está bloqueado en tu red (tu operador bloquea nika.playmudos.com). Probá VOE, Streamwish o Mega.`
-        );
-      } else {
-        setError(mensaje);
-      }
+      setError(mensaje);
       setControlsVisible(true);
     };
 
@@ -419,7 +417,7 @@ export function ReproductorAnimeExterno({
       manejarFalloAntesDeIniciar(
         "El reproductor no pudo abrir el video a tiempo. Código: media-timeout."
       );
-    }, ESPERA_INICIAL_VIDEO_MS);
+    }, source === "jkanime" ? 20_000 : ESPERA_INICIAL_VIDEO_MS);
 
     const terminarEspera = () => {
       if (!espera) return;
@@ -560,17 +558,9 @@ export function ReproductorAnimeExterno({
             Boolean(details.url && /\.(?:vtt|srt|ass)(?:[?#]|$)/i.test(details.url)));
         if (esSubtituloOpcionalHentaitv) return;
 
-        // Cuando un operador de internet bloquea nika.playmudos.com con certificado
-        // de portal cautivo, el navegador aborta en ~100ms con HTTP status 0.
-        // Cambiamos de inmediato en vez de agotar el timeout de 10 segundos.
-        const bloqueoRed =
-          details.type === Hls.ErrorTypes.NETWORK_ERROR &&
-          (!details.response || !details.response.code || details.response.code === 0);
-        if (details.fatal || (!progresoListoRef.current && source === "jkanime" && bloqueoRed)) {
-          manejarFalloAntesDeIniciar(
-            `Esta fuente dejó de responder. Código: ${details.details || details.type}.`,
-            bloqueoRed
-          );
+        // hls.js reintenta errores de red recuperables antes de abandonar la fuente.
+        if (details.fatal) {
+          manejarFalloAntesDeIniciar(`Esta fuente dejó de responder. Código: ${details.details || details.type}.`);
         }
       });
       hls.attachMedia(video);
@@ -603,28 +593,8 @@ export function ReproductorAnimeExterno({
     };
   }, [cargar, data, guardarProgreso, source, startPosition]);
 
-  // Para reproductores embebidos (iframes en sandbox), registramos el tiempo
-  // transcurrido mientras la pestaña está visible y sincronizamos periódicamente
-  // para conservar los minutos exactos y el historial al igual que en HLS.
-  useEffect(() => {
-    if (!data || data.playback.kind !== "embed" || !mediaReady) return;
-    progresoListoRef.current = true;
-    const duracionEstimada = durationRef.current > 0 ? durationRef.current : 24 * 60;
-    const timer = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      currentRef.current += 1;
-      setCurrentTime(currentRef.current);
-      if (currentRef.current % GUARDAR_CADA_SEGUNDOS === 0) {
-        guardarProgreso(currentRef.current, duracionEstimada);
-      }
-    }, 1000);
-    return () => {
-      clearInterval(timer);
-      guardarProgreso(currentRef.current, duracionEstimada);
-    };
-  }, [data, mediaReady, guardarProgreso]);
-
-
+  // El iframe puede cargar una página de error y no expone el reloj del video.
+  // Conservamos el último minuto conocido hasta que la persona marque el episodio visto.
 
   useEffect(() => {
     const nativa = pantallaCompletaEsTotal();
@@ -830,7 +800,7 @@ export function ReproductorAnimeExterno({
 
   const marcarVistoYSalir = async () => {
     await Promise.race([
-      guardarProgreso(24 * 60, 24 * 60),
+      guardarProgreso(24 * 60, 24 * 60, true),
       new Promise<void>((resolve) => setTimeout(resolve, 600)),
     ]);
     if (androidPlayer) await salirReproductorHorizontalAndroid();
@@ -839,6 +809,7 @@ export function ReproductorAnimeExterno({
   };
 
   if (esEmbed && data) {
+    const noDisponible = !probarEnDispositivo && data.sources.some((item) => item.id === data.selected_source && item.unavailable);
     return (
       <div
         className={`fixed inset-0 z-[100] flex h-[100dvh] w-[100dvw] flex-col overflow-hidden bg-black text-white ${
@@ -885,18 +856,27 @@ export function ReproductorAnimeExterno({
               (loritrainingstate.com/blocked) y VidHide (morencius.com/sandboxed.html)
               rechazan cualquier iframe con sandbox; los reproductores son provistos
               directamente por cada fuente externa sin pasar video por Vercel ni R2. */}
-          <iframe
-            key={data.playback.url}
+          {noDisponible ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-white/80">
+              <p>El proveedor no ofreció este episodio al comprobar el enlace.</p>
+              {data.selected_source !== "filemoon" && (
+                <button className="underline" onClick={() => setProbarEnDispositivo(true)}>
+                  Probar desde mi dispositivo
+                </button>
+              )}
+            </div>
+          ) : <iframe
+            key={intentoEmbed}
             src={data.playback.url}
             title={`${data.selected_source} · ${data.episode_title}`}
             className="h-full w-full border-0"
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-            referrerPolicy="no-referrer"
+            referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
             onLoad={() => setMediaReady(true)}
-          />
+          />}
 
-          {(loading || !mediaReady) && !error && (
+          {!noDisponible && (loading || !mediaReady) && !error && (
             <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-black/55">
               <div className="text-center">
                 <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-white/25 border-t-accent" />
@@ -915,16 +895,6 @@ export function ReproductorAnimeExterno({
           {(avisoFuente || data.aviso) && !error && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent/15 px-3 py-1.5 font-mono text-[11px] text-white/90">
               <span>{data.aviso || avisoFuente}</span>
-              {data.aviso && data.url_original && (
-                <a
-                  href={data.url_original}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 font-bold text-accent underline"
-                >
-                  Abrir en {sourceName} ↗
-                </a>
-              )}
             </div>
           )}
 
@@ -946,7 +916,9 @@ export function ReproductorAnimeExterno({
 
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-[11px] tabular-nums text-white/75">
-              Tiempo en reproducción: {reloj(currentTime)}
+              {data.url_original && (
+                <a href={data.url_original} target="_blank" rel="noopener noreferrer" className="underline">Abrir en {sourceName} ↗</a>
+              )}
             </span>
             <button
               type="button"

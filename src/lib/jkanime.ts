@@ -684,6 +684,7 @@ async function pedirManifestHls(url: URL, referer: string, profundidad = 0): Pro
   if (Number.isFinite(largo) && largo > 2_000_000) {
     throw new ErrorJkanime("JKAnime devolvió un manifiesto HLS demasiado grande");
   }
+  const base = new URL(res.url || url.toString());
   const manifest = await res.text();
   if (manifest.length > 2_000_000 || !manifest.trimStart().startsWith("#EXTM3U")) {
     throw new ErrorJkanime("JKAnime devolvió un manifiesto HLS inválido");
@@ -705,7 +706,7 @@ async function pedirManifestHls(url: URL, referer: string, profundidad = 0): Pro
       });
       if (!siguiente) continue;
       try {
-        variantes.push({ ancho, url: new URL(siguiente.trim(), url) });
+        variantes.push({ ancho, url: new URL(siguiente.trim(), base) });
       } catch {
         // Una variante rota no invalida las otras.
       }
@@ -715,7 +716,7 @@ async function pedirManifestHls(url: URL, referer: string, profundidad = 0): Pro
     return pedirManifestHls(mejor.url, url.toString(), profundidad + 1);
   }
 
-  return absolutizarManifest(manifest, url);
+  return absolutizarManifest(manifest, base);
 }
 
 async function hlsDePlayer(playerUrl: string, referer: string): Promise<string> {
@@ -811,7 +812,8 @@ function pesoRespaldoJkanime(fuente: FuenteInterna): number {
 export async function reproduccionJkanime(
   slug: string,
   episodio: string,
-  sourceId?: string | null
+  sourceId?: string | null,
+  permitirAlternativa = false
 ): Promise<ReproduccionJkanime> {
   const urlOriginal = urlEpisodioJkanime(slug, episodio);
   const res = await pedirHtml(urlOriginal, true);
@@ -851,7 +853,8 @@ export async function reproduccionJkanime(
 
   let playback: ReproduccionJkanime["playback"] | null = null;
   let ultimoError: unknown;
-  const candidatas = sourceId
+  const primera = elegida;
+  const candidatas = sourceId && !permitirAlternativa
     ? [elegida]
     : [
         elegida,
@@ -908,6 +911,7 @@ export async function reproduccionJkanime(
     poster_url: poster?.startsWith("https://") ? decodificarHtml(poster) : null,
     sources: fuentes.map(({ id, label, kind }) => ({ id, label, kind })),
     selected_source: elegida.id,
+    aviso: primera.id !== elegida.id ? `${primera.label} no respondió. Se abrió ${elegida.label}.` : null,
     playback,
     url_original: urlOriginal,
   };

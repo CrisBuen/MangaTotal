@@ -36,13 +36,11 @@ QUÉ HACE MANGATOTAL
    MangaTotal no retransmite video. El <video> + hls.js permite pausa, seek,
    pantalla completa y recordar el segundo exacto.
    Cuando Tengu está disponible (`reproduccionJkanime`), se prioriza sobre Desu
-   y Magi; si `Desu` o `Magi` (`nika.playmudos.com`) fallan al iniciar o el ISP
-   aborta la red (HTTP status 0), `JkanimePlayer.tsx` conmuta automáticamente
-   sin esperar 20 segundos a la siguiente fuente disponible (Tengu o el mejor
-   embed: VOE > Streamwish > Mega > Mp4upload > Mixdrop > Streamtape >
-   Filemoon > Doodstream; Mediafire queda fuera del failover automático). Al
-   pulsar Desu o Magi manualmente y fallar la red, muestra un aviso con botón
-   rápido «Abrir VOE».
+   y Magi. Si la fuente HLS elegida no entrega el manifiesto, el selector puede
+   usar otra opción publicada para ese episodio e indica cuál abrió. El pedido
+   del manifiesto conserva la fuente exacta. Si falla la reproducción en el
+   dispositivo, hls.js agota sus reintentos antes de señalar el fallo. Un
+   error de red sin respuesta HTTP no identifica por sí solo un bloqueo del ISP.
    En Chromium, WebView2 y Android se elige hls.js antes de consultar
    canPlayType(): esos motores pueden responder "maybe" para HLS aunque su
    reproducción nativa termine en media-error. HLS nativo queda como respaldo
@@ -179,7 +177,7 @@ SI CAMBIA EL DOMINIO O EL HTML
 5. Verificar en web, Windows y Android: autoplay o botón de play, pausa,
    seek, pantalla completa, selector de fuentes, reanudación y salida.
 6. Comprobar al menos una alternativa /jkplayer/c1 (ej. VOE o Streamwish) y
-   confirmar que carga en el iframe junto a la barra de fuentes y temporizador.
+   confirmar que carga en el iframe junto a la barra de fuentes.
 7. Si JKAnime cambia /jkplayer o agrega protecciones, hablar con ellos y
    acordar el nuevo método. No saltarse la protección.
 

@@ -28,7 +28,9 @@ export async function GET(
     if (!(await contenidoAdultoPermitido(user)) && (await esAdultoJkanime(slug))) {
       return NextResponse.json({ error: "Contenido no disponible" }, { status: 404 });
     }
-    const reproduccion = await reproduccionJkanime(slug, episode, source);
+    const reproduccion = await reproduccionJkanime(slug, episode, source,
+      !pideManifest && req.nextUrl.searchParams.get("alternativa") === "1"
+    );
     if (pideManifest) {
       if (reproduccion.playback.kind !== "hls") {
         return NextResponse.json(

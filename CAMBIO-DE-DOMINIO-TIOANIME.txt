@@ -24,7 +24,8 @@ QUÉ USA MANGATOTAL
     detectar archivos borrados (`[-6]`, `[-9]`, etc.) aunque `/embed` dé 200.
   · YourUpload: verifica el enlace `.mp4` en el HTML y hace `HEAD` rápido con
     Referer sobre `vidcache.net` para detectar puertos caídos (`:8161`).
-  Los servidores caídos se marcan como `unavailable` y se devuelve `aviso` con
+  Un timeout del CDN deja el enlace sin verificar y permite probarlo desde el dispositivo. Si un proveedor ofrece dos archivos diferentes, cada uno tiene su botón.
+  Los enlaces confirmados como no disponibles se marcan como `unavailable` y se devuelve `aviso` con
   enlace a `url_original` cuando no queda ninguno activo.
 
 SEGURIDAD Y DATOS

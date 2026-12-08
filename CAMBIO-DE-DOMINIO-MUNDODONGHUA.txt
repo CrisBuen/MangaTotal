@@ -26,25 +26,25 @@ QUÉ USA MANGATOTAL
   StreamWish (`embedwish.com`, `streamwish.*`, `hgcloud.to`), VidHide
   (`morencius.com`, `vidhide*.*`) y Filemoon (`bysekoze.com`, `filemoon.*`).
 - Prioridad de servidores:
-  VOE > StreamWish > VidHide > Filemoon.
+  VOE > VG (vgembed.com/e/) > StreamWish > VidHide > Filemoon.
   Se entregan sus URLs remotas directas (sin pasar bytes por Vercel ni usar el
   antiguo proxy de embed) en un `<iframe>` sin atributo `sandbox`, separado
   del encabezado y barra de controles para que hosts como VOE/VidHide carguen
   correctamente.
 - Comprobación en vivo (`embedRemotoDisponible` en paralelo, 0 bytes de video):
-  · Descarta HTTP >= 400 o HTML 200 con aviso de archivo borrado/expirado.
+  · Descarta HTTP 404/410 o HTML 200 con aviso de archivo borrado/expirado.
   · En VidHide y StreamWish verifica también las cabeceras del manifiesto
     (`hls4 || hls3 || hls2`) para detectar CDNs caídos antes de congelar en 0s.
   · Marca Filemoon (`bysekoze.com`) como `unavailable` mientras restrinja el
     embedding por dominio externo.
   Si ningún servidor está activo, expone `aviso` y enlace a `url_original`.
 
-SEGUIMIENTO DE MINUTOS EXACTOS Y BIBLIOTECA
+HISTORIAL Y BIBLIOTECA
 -------------------------------------------
 
 - MangaTotal no descarga, procesa ni retransmite los videos en sus funciones de Vercel (protege el consumo de CPU).
 - Cuando el usuario abre un episodio de MundoDonghua, se registra de inmediato la apertura en /api/anime/externo/progreso y se habilita "Continuar viendo" desde la biblioteca o la ficha.
-- Durante la reproducción en el reproductor embebido, el temporizador registra los segundos reales visualizados y sincroniza periódicamente con la base de datos (cada 10 segundos y al cambiar o cerrar la pestaña).
+- El iframe no comunica el segundo reproducido. Se conserva el progreso previo y el usuario puede marcar el episodio como visto.
 - Se puede guardar la obra en la biblioteca del usuario con el botón "Guardar en biblioteca" en la ficha del donghua (/explorar/mundodonghua/{slug}).
 
 SI CAMBIA EL DOMINIO O LA ESTRUCTURA DE LA PÁGINA

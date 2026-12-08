@@ -103,13 +103,13 @@ reproductor (horizontal automático en Android):
   `sandbox` restrictivo que rompa los players oficiales, con failover automático
   si `Desu`/`Magi` fallan o están bloqueados por el ISP.
 - **TioAnime**: embeds verificados de `VOE`, `Mega` y `YourUpload`.
-- **MundoDonghua**: embeds verificados de `VOE`, `StreamWish`, `VidHide` y
+- **MundoDonghua**: embeds de `VG`, `VOE`, `StreamWish`, `VidHide` y
   `Filemoon` (con comprobación previa de enlaces eliminados o bloqueados).
 - **HentaiTV (+18)**: HLS con calidades y subtítulos mediante
   `hentaitvPuente.ts`.
 
-En HLS el reproductor recuerda el segundo exacto; en embeds externos mide el
-tiempo transcurrido en pantalla con sincronización periódica. Todas las URLs
+En HLS el reproductor recuerda el segundo exacto. En embeds externos conserva el
+marcador previo y permite marcar el episodio como visto. Todas las URLs
 de video son efímeras y nunca se persisten ni retransmiten desde MangaTotal.
 
 **Guardar en biblioteca** (`ExternalAnime`) está separado de AnimeList y de
