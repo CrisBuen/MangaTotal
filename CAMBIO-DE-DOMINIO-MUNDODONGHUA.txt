@@ -35,8 +35,8 @@ QUÉ USA MANGATOTAL
   · Descarta HTTP 404/410 o HTML 200 con aviso de archivo borrado/expirado.
   · En VidHide y StreamWish verifica también las cabeceras del manifiesto
     (`hls4 || hls3 || hls2`) para detectar CDNs caídos antes de congelar en 0s.
-  · Marca Filemoon (`bysekoze.com`) como `unavailable` mientras restrinja el
-    embedding por dominio externo.
+  · FM (Filemoon) se abre en su iframe oficial. Un HTTP 200 sin aviso de error
+    deja la inserción sin confirmar: el proveedor la decide en el dispositivo.
   Si ningún servidor está activo, expone `aviso` y enlace a `url_original`.
 
 HISTORIAL Y BIBLIOTECA

@@ -859,11 +859,9 @@ export function ReproductorAnimeExterno({
           {noDisponible ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-white/80">
               <p>El proveedor no ofreció este episodio al comprobar el enlace.</p>
-              {data.selected_source !== "filemoon" && (
-                <button className="underline" onClick={() => setProbarEnDispositivo(true)}>
-                  Probar desde mi dispositivo
-                </button>
-              )}
+              <button className="underline" onClick={() => setProbarEnDispositivo(true)}>
+                Probar desde mi dispositivo
+              </button>
             </div>
           ) : <iframe
             key={intentoEmbed}

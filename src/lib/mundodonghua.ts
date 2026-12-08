@@ -53,7 +53,7 @@ export interface FichaMundodonghua {
 
 export interface FuenteEpisodioMundodonghua {
   id: "vg" | "voe" | "filemoon" | "vidhide" | "streamwish";
-  label: "VG" | "VOE" | "Filemoon" | "VidHide" | "StreamWish";
+  label: "VG" | "VOE" | "FM (Filemoon)" | "VidHide" | "StreamWish";
   kind: "embed";
   unavailable?: boolean;
 }
@@ -469,14 +469,9 @@ interface ServidorMundodonghuaInterno {
  * - En VidHide (morencius) y StreamWish (embedwish), verifica las cabeceras del
  *   manifiesto que carga JWPlayer (hls4 || hls3 || hls2) para detectar CDNs
  *   caídos o con timeout antes de mostrar un reproductor congelado en 0s.
- * - Marca Filemoon (bysekoze.com) como no disponible para incrustación externa
- *   por la restricción de dominio del propietario.
+ * - FM decide la inserción en el dispositivo. Un HTML sin error deja su estado sin confirmar.
  */
 async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Promise<boolean | null> {
-  if (servidor.id === "filemoon") {
-    return false;
-  }
-
   try {
     const res = await fetch(servidor.url, {
       method: "GET",
@@ -498,6 +493,8 @@ async function embedRemotoDisponible(servidor: ServidorMundodonghuaInterno): Pro
     ) {
       return false;
     }
+
+    if (servidor.id === "filemoon") return null;
 
     if (servidor.id === "vidhide" || servidor.id === "streamwish") {
       const bloques = desempaquetarDeanEdwards(html);
@@ -608,7 +605,7 @@ export async function reproduccionMundodonghua(
       texto.match(/https:\/\/(?:[a-zA-Z0-9-]+\.)?bysekoze\.com\/e\/[a-zA-Z0-9_-]+/i) ||
       texto.match(/https:\/\/(?:[a-zA-Z0-9-]+\.)?filemoon\.[a-z]{2,6}\/e\/[a-zA-Z0-9_-]+/i);
     if (fmoonMatch) {
-      agregarServidor("filemoon", "Filemoon", fmoonMatch[0]);
+      agregarServidor("filemoon", "FM (Filemoon)", fmoonMatch[0]);
     }
 
     // VidHide (morencius.com — espejo actual de MundoDonghua — o vidhide*.*)
@@ -660,9 +657,7 @@ export async function reproduccionMundodonghua(
   const aviso = !hayAlgunDisponible
     ? "Los reproductores publicados para este episodio no están disponibles. Podés abrir el episodio en MundoDonghua."
     : !seleccionadaDisponible
-      ? seleccionada.id === "filemoon"
-        ? "Filemoon restringe su reproducción fuera de MundoDonghua. Elegí otro servidor disponible en la barra inferior."
-        : `${seleccionada.label} no respondió en su servidor de origen para este episodio. Probá otro servidor de la barra inferior.`
+      ? `${seleccionada.label} no respondió en su servidor de origen para este episodio. Probá otro servidor de la barra inferior.`
       : null;
 
   const sources: FuenteEpisodioMundodonghua[] = ordenados.map((s) => ({

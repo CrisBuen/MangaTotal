@@ -173,7 +173,7 @@ Todo el detalle en `CAMBIO-DE-DOMINIO-LEERCAPITULO.txt`.
 - **MundoDonghua (`src/lib/mundodonghua.ts`)**: catálogo y fichas por HTML;
   desempaqueta scripts Dean Edwards mediante sustitución pura de tokens (sin
   `eval` ni `new Function`) y verifica `VOE`, `StreamWish`, `VidHide` (incluidas
-  cabeceras del `.m3u8`) y `Filemoon` (marcado no disponible en embed externo).
+  cabeceras del `.m3u8`) y `FM (Filemoon)` (el dispositivo abre el iframe oficial).
 - **HentaiTV (`src/lib/hentaitv.ts`)**: catálogo WP y streams HLS con pistas de
   calidad y subtítulos filtrados (+18 opcional).
 
