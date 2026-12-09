@@ -86,7 +86,7 @@ export function useProgresoSerie(source: string, externalId: string): ProgresoSe
         ultimaPagina: pagLocal,
         guardada: false,
         paginas,
-        readThroughNumber: Number.isFinite(numero) ? numero : null,
+        readThroughNumber: local?.read_through_number !== undefined ? local.read_through_number : Number.isFinite(numero) ? numero : null,
       });
     };
 

@@ -11,7 +11,9 @@ import { catalogoLc } from "@/lib/leercapitulo";
 import { catalogoTmo } from "@/lib/zonatmo";
 import { catalogoCw, imagenCw } from "@/lib/catharsis";
 import { isPlayStoreApp } from "@/lib/appVersion";
-import { migrarHistorialLocal } from "@/components/library/historial";
+import { capitulosParaMigrar, emparejarCapitulos, type CapituloMigrable } from "@/lib/migracionCapitulos";
+import { leerOpciones } from "@/lib/opcionesBiblioteca";
+import { buscarHistorialLocal, migrarHistorialLocal } from "@/components/library/historial";
 import type { GrupoFuenteMigracion, ItemResultadoMigracion } from "@/app/api/externo/buscar-todas/route";
 
 const NOMBRES_FUENTES: Record<string, string> = {
@@ -185,45 +187,60 @@ function ContenidoMigracion() {
     setError(null);
 
     try {
-      migrarHistorialLocal(
-        { source: origenFuente, externalId: origenId },
-        {
-          source: destino.source,
-          externalId: destino.id,
-          slug: destino.slug,
-          title: destino.title,
-          coverUrl: destino.coverUrl,
-          type: destino.type,
+      const origen = { source: origenFuente, externalId: origenId };
+      const nueva = { source: destino.source, externalId: destino.id, slug: destino.slug,
+        title: destino.title, coverUrl: destino.coverUrl, type: destino.type };
+      const local = buscarHistorialLocal(origenFuente, origenId);
+      const consulta = await fetch(`/api/externo/progreso?${new URLSearchParams({ source: origenFuente, id: origenId })}`, { cache: "no-store" });
+      if (!consulta.ok && consulta.status !== 401) throw new Error("No se pudo consultar tu progreso.");
+      const remoto = consulta.ok ? await consulta.json() : null;
+      const ids = new Set<string>([...Object.keys(local?.paginas ?? {}),
+        ...(remoto?.chapters ?? []).map((c: { id: string }) => c.id)]);
+      const conocidos: CapituloMigrable[] = [];
+      for (const entrada of [local, remoto]) {
+        if (entrada?.last_chapter_id) {
+          ids.add(entrada.last_chapter_id);
+          if (entrada.last_chapter_name) conocidos.push({ id: entrada.last_chapter_id, nombre: entrada.last_chapter_name });
         }
-      );
-
-      const res = await fetch("/api/externo/migrar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          origen: {
-            source: origenFuente,
-            externalId: origenId,
-          },
-          destino: {
-            source: destino.source,
-            externalId: destino.id,
-            slug: destino.slug,
-            title: destino.title,
-            coverUrl: destino.coverUrl,
-            type: destino.type,
-          },
-        }),
-      }).catch(() => null);
-
-      const hrefDestino = fichaHref(destino.source, destino.id, destino.slug ?? null);
-
-      if (res && !res.ok && res.status !== 401) {
-        const dataErr = await res.json().catch(() => ({}));
-        throw new Error(dataErr.error || "No se pudo completar la migración");
+      }
+      let mapa = emparejarCapitulos([], []);
+      if (ids.size) {
+        const capitulos = await capitulosParaMigrar(destino.source, destino.id, destino.slug, destino.type);
+        if (origenFuente === "leercapitulo") {
+          for (const id of ids) conocidos.push({ id, nombre: id });
+        }
+        mapa = emparejarCapitulos(conocidos, capitulos);
+        if ([...ids].some(id => !mapa.has(id))) {
+          const lista = await capitulosParaMigrar(origenFuente, origenId, origenSlug);
+          mapa = emparejarCapitulos([...conocidos, ...lista], capitulos);
+        }
+        if ([...ids].some(id => !mapa.has(id))) throw new Error("Hay capítulos leídos sin equivalente en la nueva fuente. Se conservó la obra de origen.");
       }
 
-      const data = res?.ok ? await res.json().catch(() => ({})) : {};
+      const res = await fetch("/api/externo/migrar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ origen, destino: nueva, equivalencias: [...ids].map(id => mapa.get(id)),
+          local: local && { ultimo: local.last_chapter_id, pagina: local.last_page_number ?? 1,
+            paginas: Object.entries(local.paginas ?? {}), cota: local.read_through_number ??
+              (local.read_through_number === undefined && local.last_chapter_name?.trim() ? Number(local.last_chapter_name) : null) },
+        }),
+      });
+      if (!res.ok && res.status !== 401) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "No se pudo completar la migración");
+      }
+      if (res.status === 401 && remoto) throw new Error("Tu sesión cambió. Volvé a iniciar sesión para migrar.");
+      const data = res.ok ? await res.json() : {};
+      const hrefDestino = fichaHref(destino.source, destino.id, destino.slug ?? null);
+      migrarHistorialLocal(origen, nueva, mapa, remoto);
+      const key = `mangatotal:biblioteca-opciones:v1:${data.usuario ?? "visitante"}:lectura`;
+      const opciones = leerOpciones(localStorage.getItem(key));
+      const anteriores = new Set([origenId, data.origenId].filter(Boolean).map(id => `${origenFuente}-${id}`));
+      if (opciones.favoritos.some(id => anteriores.has(id))) {
+        opciones.favoritos = [...new Set([...opciones.favoritos.filter(id => !anteriores.has(id)),
+          `${destino.source}-${data.destinoId ?? destino.id}`])];
+        localStorage.setItem(key, JSON.stringify(opciones));
+      }
       setExito(`¡Obra migrada a ${destino.sourceNombre}! Redirigiendo...`);
 
       // Limpiar caché de sesión

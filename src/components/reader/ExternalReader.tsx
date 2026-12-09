@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotonVolver } from "./BotonVolver";
+import { RuedaPaginas } from "./RuedaPaginas";
 import { CascadeReader } from "./CascadeReader";
 import { EnlaceCapitulo } from "./EnlaceCapitulo";
 import { FullscreenToggle } from "./FullscreenToggle";
@@ -295,6 +296,7 @@ export function ExternalReader({
         )}
       </div>
 
+      <RuedaPaginas pagina={currentPage} total={pages.length} visible={showBar && !ajustesAbiertos} modo={mode} ir={onPageChange} />
       <BotonAjustes onClick={() => setAjustesAbiertos(true)} visible={showBar} />
       <AjustesLectura
         abierto={ajustesAbiertos}

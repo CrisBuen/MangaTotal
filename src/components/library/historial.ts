@@ -1,5 +1,6 @@
 "use client";
 
+import type { Equivalencia } from "@/lib/migracionCapitulos";
 import { capituloHref, fichaHref } from "@/lib/externas";
 import {
   claveHistorialPendiente,
@@ -25,6 +26,7 @@ export interface EntradaHistorialLocal {
   created_at: string;
   updated_at: string;
   paginas?: Record<string, number>;
+  read_through_number?: number | null;
 }
 
 export function leerHistorialLocal(): EntradaHistorialLocal[] {
@@ -133,12 +135,27 @@ export function migrarHistorialLocal(
     title: string;
     coverUrl?: string | null;
     type?: string | null;
-  }
+  },
+  mapa: Map<string, Equivalencia>,
+  remoto?: { last_chapter_id: string | null; last_page_number: number | null; chapters?: { id: string; page: number }[] } | null
 ): void {
   const lista = leerHistorialLocal();
   const existente = lista.find(
     (x) => x.source === origen.source && x.external_id === origen.externalId
   );
+  if (!existente) return;
+  const previa = lista.find(x => x.source === destino.source && x.external_id === destino.externalId);
+  const ultimo = mapa.get(remoto?.last_chapter_id ?? existente.last_chapter_id ?? "");
+  const paginaUltima = remoto?.last_page_number ?? existente.last_page_number ?? 1;
+  const paginas = { ...previa?.paginas };
+  for (const [id, pagina] of Object.entries(existente.paginas ?? {})) {
+    const cap = mapa.get(id);
+    if (cap) paginas[cap.destino] = Math.max(paginas[cap.destino] ?? 1, pagina);
+  }
+  for (const c of remoto?.chapters ?? []) {
+    const cap = mapa.get(c.id);
+    if (cap) paginas[cap.destino] = Math.max(paginas[cap.destino] ?? 1, c.page);
+  }
   const ahora = new Date().toISOString();
   const slug = destino.slug ?? null;
   const type =
@@ -146,6 +163,16 @@ export function migrarHistorialLocal(
       ? "adult"
       : (destino.type ?? existente?.type ?? null);
   const href = fichaHref(destino.source, destino.externalId, slug);
+  // Las entradas anteriores al historial por capítulo usaban el último número
+  // como límite visible en la ficha local. Conservarlo incluso al cambiar de IDs.
+  const cotaLocal = (entrada?: EntradaHistorialLocal | null) => {
+    if (!entrada) return -Infinity;
+    if (entrada.read_through_number !== undefined) return entrada.read_through_number ?? -Infinity;
+    const nombre = entrada.last_chapter_name ?? entrada.last_chapter_id;
+    const n = nombre?.trim() ? Number(nombre) : NaN;
+    return Number.isFinite(n) ? n : -Infinity;
+  };
+  const cota = Math.max(cotaLocal(existente), cotaLocal(previa));
   const migrada: EntradaHistorialLocal = {
     source: destino.source,
     external_id: destino.externalId,
@@ -153,14 +180,15 @@ export function migrarHistorialLocal(
     title: destino.title,
     cover_url: destino.coverUrl ?? existente?.cover_url ?? null,
     type,
-    last_chapter_id: existente?.last_chapter_name ?? existente?.last_chapter_id ?? null,
-    last_chapter_name: existente?.last_chapter_name ?? null,
-    last_page_number: existente?.last_page_number ?? 1,
+    last_chapter_id: ultimo?.destino ?? previa?.last_chapter_id ?? null,
+    last_chapter_name: ultimo?.nombre ?? previa?.last_chapter_name ?? null,
+    last_page_number: (ultimo ? paginaUltima : previa?.last_page_number) ?? 1,
     href,
-    href_continuar: href,
+    href_continuar: ultimo ? capituloHref(destino.source, destino.externalId, slug, type, ultimo.destino, paginaUltima, ultimo.nombre) : previa?.href_continuar ?? href,
     created_at: existente?.created_at ?? ahora,
     updated_at: ahora,
-    paginas: existente?.paginas ?? {},
+    paginas,
+    read_through_number: Number.isFinite(cota) ? cota : null,
   };
   const filtrada = lista.filter(
     (x) =>
@@ -168,6 +196,9 @@ export function migrarHistorialLocal(
       !(x.source === destino.source && x.external_id === destino.externalId)
   );
   guardarHistorialLocal([migrada, ...filtrada]);
+  if (ultimo) guardarPosicionLector(`prog:${destino.source}:${destino.externalId}`, {
+    page: migrada.last_page_number ?? 1, chapterId: ultimo.destino,
+  });
 }
 
 /**
@@ -252,6 +283,7 @@ export async function anotarHistorial(serie: {
       created_at: existente?.created_at ?? ahora,
       updated_at: ahora,
       paginas,
+      read_through_number: existente?.read_through_number,
     };
 
     const sinActual = lista.filter(

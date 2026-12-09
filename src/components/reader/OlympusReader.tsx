@@ -3,6 +3,7 @@
 import { EnlaceCapitulo } from "./EnlaceCapitulo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotonVolver } from "./BotonVolver";
+import { RuedaPaginas } from "./RuedaPaginas";
 import { CascadeReader } from "./CascadeReader";
 import { FullscreenToggle } from "./FullscreenToggle";
 import { AjustesLectura, BotonAjustes } from "./AjustesLectura";
@@ -254,6 +255,7 @@ export function OlympusReader({
         />
       </div>
 
+      <RuedaPaginas pagina={currentPage} total={pages.length} visible={showBar && !ajustesAbiertos} modo={mode} ir={onPageChange} />
       <BotonAjustes onClick={() => setAjustesAbiertos(true)} visible={showBar} />
       <AjustesLectura
         abierto={ajustesAbiertos}

@@ -90,14 +90,14 @@ export function RtlReader({
         onError={(e) => retryThroughProxy(e.currentTarget)}
       />
 
-      {/* zonas de click: derecha = siguiente, izquierda = anterior */}
+      {/* El centro queda libre para mostrar u ocultar los controles también en RTL. */}
       <button
         aria-label="Página siguiente"
         onClick={(e) => {
           e.stopPropagation();
           goNext();
         }}
-        className="absolute inset-y-0 right-0 w-1/2 cursor-w-resize"
+        className="absolute inset-y-0 right-0 w-[40%] cursor-w-resize"
       />
       <button
         aria-label="Página anterior"
@@ -105,7 +105,7 @@ export function RtlReader({
           e.stopPropagation();
           goPrev();
         }}
-        className="absolute inset-y-0 left-0 w-1/2 cursor-e-resize"
+        className="absolute inset-y-0 left-0 w-[40%] cursor-e-resize"
       />
 
       {atEnd && (
