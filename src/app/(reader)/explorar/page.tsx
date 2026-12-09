@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { buscarReferenciaBiblioteca, type ReferenciaBiblioteca } from "@/lib/identidadBiblioteca";
 import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
 import { retryThroughProxy } from "@/components/reader/pageImage";
+import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { SectionHeading, Surface } from "@/components/ui/Surface";
@@ -2438,18 +2439,14 @@ export default function ExplorarPage() {
                 >
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("olympus", s.slug, s.type)} />
-                    {s.cover_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={s.cover_url}
-                        alt={s.title}
-                        className="h-full w-full object-cover transition duration-500"
-                        loading={idx < 4 ? "eager" : "lazy"}
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => retryThroughProxy(e.currentTarget)}
-                      />
-                    )}
+                    <PortadaExterna source="olympus" externalId={s.slug}
+                      src={s.cover_url || undefined}
+                      alt={s.title}
+                      className="h-full w-full object-cover transition duration-500"
+                      loading={idx < 4 ? "eager" : "lazy"}
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                    />
                   </div>
                   <div className="px-1 pt-3">
                     <h3 className="line-clamp-2 text-base font-semibold leading-[1.25] text-ink transition-colors group-hover:text-accent-ink">

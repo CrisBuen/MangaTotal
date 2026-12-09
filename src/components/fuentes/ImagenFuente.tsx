@@ -1,6 +1,7 @@
 "use client";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ImgHTMLAttributes } from "react";
-import { cargarImagenNativa, debeUsarPuenteNativo, esImagenIkigai } from "@/lib/imagenFuenteNativa";
+import { cargarImagenNativa, debeUsarPuenteNativo, esImagenIkigai, extraerUrlSubyacente } from "@/lib/imagenFuenteNativa";
+import { portadaOlympusVigente } from "@/lib/portadasOlympus";
 import { cargarPaginaCw, esPaginaCw } from "@/lib/catharsis";
 
 const CW_DIRECTUS_ASSETS_HEREDADO = "https://direct-new-catha.catharsisfood.com/assets/";
@@ -12,6 +13,11 @@ function normalizarSrcImagen(
   // portadas de Catharsis ya guardadas en biblioteca/historial sin tocar la BD.
   if (typeof src === "string" && src.startsWith(CW_DIRECTUS_ASSETS_HEREDADO)) {
     return `https://newcatharsis.dig-it.info/assets/${src.slice(CW_DIRECTUS_ASSETS_HEREDADO.length)}`;
+  }
+  if (typeof src === "string" && src.includes("media.imagesolymp.xyz")) {
+    const directa = extraerUrlSubyacente(src);
+    const vigente = portadaOlympusVigente(directa);
+    if (directa !== vigente) return vigente;
   }
   return src;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
+import { PortadaExterna, recuperaPortadaGuardada } from "@/components/fuentes/PortadaExterna";
 import { useCallback, useEffect, useState } from "react";
 import { cargarConCacheAndroid, guardarCacheAndroid } from "@/lib/androidCache";
 
@@ -102,7 +102,7 @@ export function SeccionHistorial({ tipo = "normal", alAbrir }: { tipo?: "normal"
 
             <Link href={e.href_continuar} onClick={alAbrir} className="block">
               <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors hover:border-line-strong">
-                {(e.cover_url || e.source === "ikigai") && (
+                {(e.cover_url || recuperaPortadaGuardada(e.source)) && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <PortadaExterna source={e.source} externalId={e.external_id}
                     src={e.cover_url || undefined}

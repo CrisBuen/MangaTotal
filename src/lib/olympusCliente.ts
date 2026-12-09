@@ -258,24 +258,30 @@ async function catalogoNativoDirecto(
   };
 }
 
-let catalogoListCache: {
-  data: { id: number; slug: string; type: string; name?: string; cover?: string | null }[];
-  expiresAt: number;
-} | null = null;
+type EntradaIndice = { id: number; slug: string; type: string; name?: string; cover?: string | null };
+let catalogoListCache: { data: EntradaIndice[]; expiresAt: number } | null = null;
+let indiceEnCurso: Promise<EntradaIndice[]> | null = null;
 
-async function obtenerIndiceSeriesNativo(): Promise<
-  { id: number; slug: string; type: string; name?: string; cover?: string | null }[]
-> {
+async function obtenerIndiceSeriesNativo(): Promise<EntradaIndice[]> {
   const ahora = Date.now();
   if (catalogoListCache && catalogoListCache.expiresAt > ahora) {
     return catalogoListCache.data;
   }
-  const res = await traerJson<{
-    data: { id: number; slug: string; type: string; name?: string; cover?: string | null }[];
-  }>(`${OLYMPUS_WEB}/api/series/list`);
-  const data = Array.isArray(res?.data) ? res.data : [];
-  catalogoListCache = { data, expiresAt: ahora + 15 * 60_000 };
-  return data;
+  // Varias tarjetas visibles pueden necesitar el mismo índice a la vez.
+  indiceEnCurso ??= traerJson<{ data: EntradaIndice[] }>(`${OLYMPUS_WEB}/api/series/list`).then(res => {
+    if (!Array.isArray(res?.data)) throw new Error("Índice de Olympus no disponible");
+    catalogoListCache = { data: res.data, expiresAt: Date.now() + 15 * 60_000 };
+    return res.data;
+  }).finally(() => { indiceEnCurso = null; });
+  return indiceEnCurso;
+}
+
+export async function recuperarPortadaOlympus(id: string): Promise<string | null> {
+  if (!fuenteNativaDisponible()) return null;
+  const indice = await obtenerIndiceSeriesNativo();
+  const exactas = indice.filter(s => s.slug === id || String(s.id) === id);
+  const serie = exactas.length ? (exactas.length === 1 ? exactas[0] : null) : aliasOlympus(id, indice);
+  return serie?.cover ?? null;
 }
 
 const capitulosNativosCache = new Map<string, { chapters: CapituloOlympus[]; expiresAt: number }>();

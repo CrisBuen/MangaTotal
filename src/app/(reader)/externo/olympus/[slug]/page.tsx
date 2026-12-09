@@ -16,6 +16,7 @@ import { BotonDescargaCapitulo } from "@/components/reader/BotonDescargaCapitulo
 import { BotonMigrar } from "@/components/library/BotonMigrar";
 import { BotonFlotanteLectura } from "@/components/reader/BotonFlotanteLectura";
 import { pedirSerieOlympus } from "@/lib/olympusCliente";
+import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
 
 interface SerieOlympus {
   id: number;
@@ -155,15 +156,12 @@ export default function SerieOlympusPage(props: { params: Promise<{ slug: string
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="w-full shrink-0 sm:w-48">
           <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
-            {serie.cover_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={serie.cover_url}
-                alt={serie.title}
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            )}
+            <PortadaExterna source="olympus" externalId={serie.slug}
+              src={serie.cover_url || undefined}
+              alt={serie.title}
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+            />
           </div>
         </div>
 

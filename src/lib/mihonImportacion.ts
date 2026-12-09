@@ -1,4 +1,5 @@
 import type { MangaMihon, RespaldoMihon } from "./mihonFormato";
+import { HOST_PORTADAS_OLYMPUS } from "./portadasOlympus";
 
 export type FuenteMihon = "ikigai" | "olympus" | "leercapitulo" | "tmo";
 export interface EntradaMihon {
@@ -53,7 +54,7 @@ export function portadaMihon(url: string): string | null {
     const u = new URL(url);
     const dominios = ["ikigaimangas.cloud", "olympusxyz.com", "olympusscanlation.com", "olympusbiblioteca.com", "imagesolymp.xyz", "leercapitulo.co", "leercapitulo.com", "lectormanga.com", "tumangaonline.com", "zonatmo.com", "otakuteca.com"];
     if (u.protocol !== "https:" || u.username || u.password || u.port || url.length > 4096 ||
-        (u.hostname !== "img2.1ikvisim.site" && !dominios.some((d) => u.hostname === d || u.hostname.endsWith("." + d)))) return null;
+        (u.hostname !== HOST_PORTADAS_OLYMPUS && u.hostname !== "img2.1ikvisim.site" && !dominios.some((d) => u.hostname === d || u.hostname.endsWith("." + d)))) return null;
     return url;
   } catch { return null; }
 }

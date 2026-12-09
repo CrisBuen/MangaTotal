@@ -2,6 +2,13 @@
  QUÉ HACER SI OLYMPUS SCANLATION CAMBIA DE DOMINIO
 ===========================================================================
 
+09/12/2026: las carátulas ahora salen de img.imolbl1.site. El servidor anterior
+media.imagesolymp.xyz dio error de certificado. Los enlaces guardados conservan
+su ruta /comics/covers/ o /novels/covers/ en el dominio actual. Las apps consultan
+el índice público desde el dispositivo si falta la imagen o si falla el enlace,
+y comparten esa consulta entre tarjetas. Mihon admite el nuevo host exacto.
+Algunas obras del índice vienen sin portada incluso en la fuente.
+
 06/12/2026: La API /api/series de Olympus ignora el parámetro de búsqueda `q`
 y devolvía siempre la página 1 A-Z (fallaba el buscador cuando faltaba o
 expiraba el índice). Tanto `src/lib/olympus.ts` como `src/lib/olympusCliente.ts`

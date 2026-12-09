@@ -3,10 +3,17 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
 import { ImagenFuente } from "./ImagenFuente";
 import { esImagenIkigai, extraerUrlSubyacente } from "@/lib/imagenFuenteNativa";
+import { portadaOlympusVigente } from "@/lib/portadasOlympus";
+import { fuenteNativaDisponible } from "@/lib/fuenteNativa";
+import { retryThroughProxy } from "@/components/reader/pageImage";
 
 const recuperadas = new Map<string, Promise<string | null>>();
 let activas = 0;
 const esperando: (() => void)[] = [];
+
+export function recuperaPortadaGuardada(source: string) {
+  return source === "ikigai" || source === "olympus";
+}
 
 /** Solo consulta metadatos públicos: jamás reimporta ni modifica la biblioteca. */
 async function recuperar(source: string, id: string): Promise<string | null> {
@@ -21,6 +28,10 @@ async function recuperar(source: string, id: string): Promise<string | null> {
       if (source === "ikigai") {
         const { portadaIkigai } = await import("@/lib/ikigai");
         return await portadaIkigai(id);
+      }
+      if (source === "olympus") {
+        const { recuperarPortadaOlympus } = await import("@/lib/olympusCliente");
+        return await recuperarPortadaOlympus(id);
       }
       const [codigo, slug, extra] = id.split("/");
       if (!codigo || !slug || extra) return null;
@@ -52,7 +63,7 @@ function Portada({ source, externalId, src, onError, ...props }: Props) {
   // Hay obras importadas sin imagen y guardados que aún apuntan al CDN anterior.
   const heredada = source === "ikigai" && typeof src === "string" && esImagenIkigai(extraerUrlSubyacente(src));
   const [consultada, setConsultada] = useState(false);
-  const necesitaFicha = source === "ikigai" ? !src || heredada || fallo : source === "leercapitulo" && fallo;
+  const necesitaFicha = recuperaPortadaGuardada(source) ? !src || heredada || fallo : source === "leercapitulo" && fallo;
   const elemento = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (!necesitaFicha) return;
@@ -71,6 +82,17 @@ function Portada({ source, externalId, src, onError, ...props }: Props) {
     return () => { cancelado = true; observer?.disconnect(); };
   }, [necesitaFicha, source, externalId]);
   const portada = actual || (heredada && !consultada ? undefined : src);
+  if (source === "olympus") {
+    // El CDN actual entrega la imagen directamente al WebView. Si falla, las apps
+    // consultan la portada vigente y la intentan una vez, incluso si conserva la URL.
+    const url = typeof portada === "string" ? portadaOlympusVigente(extraerUrlSubyacente(portada)) : portada;
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img {...props} alt={props.alt} ref={elemento} key={consultada ? "consultada" : "guardada"} src={url} onError={e => {
+      if (fuenteNativaDisponible()) setFallo(true);
+      else retryThroughProxy(e.currentTarget);
+      onError?.(e);
+    }} />;
+  }
   return <ImagenFuente {...props} ref={elemento} src={portada} onError={e => {
     setFallo(true); onError?.(e);
   }} />;

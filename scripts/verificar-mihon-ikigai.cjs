@@ -77,6 +77,9 @@ test("identificadores exactos y fuentes no reconocidas no se adivinan", () => {
   const portadaActual = "https://img2.1ikvisim.site/serie.webp";
   assert.equal(imp.portadaMihon(portadaActual), portadaActual);
   assert.equal(imp.portadaMihon(portadaActual.replace(".site/", ".site.evil.example/")), null);
+  const olympus = "https://img.imolbl1.site/comics/covers/1039/obra.webp";
+  assert.equal(imp.portadaMihon(olympus), olympus);
+  assert.equal(imp.portadaMihon(olympus.replace(".site/", ".site.evil.example/")), null);
 });
 const entrada = () => imp.prepararMihon(fmt.decodificarMihon(new Uint8Array(respaldo(manga())))).entradas[0];
 test("validación de servidor rechaza rutas, páginas, títulos y portadas peligrosas", () => {

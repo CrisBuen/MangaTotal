@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
+import { PortadaExterna, recuperaPortadaGuardada } from "@/components/fuentes/PortadaExterna";
 import { SectionHeading, Surface } from "@/components/ui/Surface";
 import { fichaHref } from "@/lib/externas";
 import { FUENTES_BIBLIOTECA } from "@/lib/fuentesBiblioteca";
@@ -152,7 +152,7 @@ function ListaFuentes() {
                     className="flex min-w-0 flex-1 items-center gap-4"
                   >
                     <div className="h-20 w-14 shrink-0 overflow-hidden rounded-md bg-panel">
-                      {(s.cover_url || s.source === "ikigai") && (
+                      {(s.cover_url || recuperaPortadaGuardada(s.source)) && (
                         <PortadaExterna
                           source={s.source}
                           externalId={s.external_id}
@@ -209,7 +209,7 @@ function ListaFuentes() {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-3 border-b border-line pb-3">
-            {(serieMenu.cover_url || serieMenu.source === "ikigai") && (
+            {(serieMenu.cover_url || recuperaPortadaGuardada(serieMenu.source)) && (
               <div className="h-14 w-10 shrink-0 overflow-hidden rounded bg-panel">
                 <PortadaExterna
                   source={serieMenu.source}

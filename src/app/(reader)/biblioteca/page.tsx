@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
+import { PortadaExterna, recuperaPortadaGuardada } from "@/components/fuentes/PortadaExterna";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   escribirUrlHistorial,
@@ -651,7 +651,7 @@ export default function BibliotecaPage() {
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {(h.cover_url || h.source === "ikigai") && (
+                                {(h.cover_url || recuperaPortadaGuardada(h.source)) && (
                                   <PortadaExterna
                                     source={h.source}
                                     externalId={h.external_id}
@@ -730,7 +730,7 @@ export default function BibliotecaPage() {
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {(g.cover_url || g.source === "ikigai") && (
+                                {(g.cover_url || recuperaPortadaGuardada(g.source)) && (
                                   <PortadaExterna
                                     source={g.source}
                                     externalId={g.external_id}
@@ -846,7 +846,7 @@ export default function BibliotecaPage() {
                               className="block transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {(g.cover_url || g.source === "ikigai") && (
+                                {(g.cover_url || recuperaPortadaGuardada(g.source)) && (
                                   <PortadaExterna
                                     source={g.source}
                                     externalId={g.external_id}
@@ -952,7 +952,7 @@ export default function BibliotecaPage() {
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {(g.cover_url || g.source === "ikigai") && (
+                                {(g.cover_url || recuperaPortadaGuardada(g.source)) && (
                                   <PortadaExterna
                                     source={g.source}
                                     externalId={g.external_id}
