@@ -27,7 +27,7 @@ import { adultoDelEstadoIkigai, paginasDelEstadoIkigai } from "./ikigaiPaginas";
 // visorikigai.gettocaboca.com quedó con error 526 (SSL de origen vencido) el 25/11/2026;
 // visualikigai.cmpunjabrashancard.pk responde 200 directo y ya está en los puentes nativos instalados.
 export const IKIGAI_WEB = "https://visualikigai.cmpunjabrashancard.pk";
-const IKIGAI_IMAGENES = "https://image2.ikigaimangas.cloud";
+const IKIGAI_IMAGENES = "https://img2.1ikvisim.site";
 export const IKIGAI_NOMBRE = "Ikigai Mangas";
 
 export function ikigaiDisponible(): boolean {
@@ -400,13 +400,7 @@ async function documentoIkigai(url: string, signal?: AbortSignal): Promise<Docum
   });
 }
 
-/**
- * Ficha de una serie con TODOS sus capítulos.
- *
- * Su ficha muestra 24 capítulos por página (con el parámetro "pagina"), así
- * que se recorren todas hasta que dejan de aparecer capítulos nuevos.
- */
-async function serieIkigaiDeLaFuente(slug: string, onPartial?: (ficha: FichaIkigai) => void, signal?: AbortSignal): Promise<FichaIkigai> {
+async function primeraFichaIkigai(slug: string, signal?: AbortSignal) {
   if (!/^[\w-]{1,500}$/.test(slug)) throw new Error("Referencia de Ikigai inválida");
   const url = `${IKIGAI_WEB}/series/${slug}/`;
   const primera = await documentoIkigai(url, signal);
@@ -424,6 +418,24 @@ async function serieIkigaiDeLaFuente(slug: string, onPartial?: (ficha: FichaIkig
   const portada = Array.from(ficha.querySelectorAll("img")).find(i => i.getAttribute("alt")?.trim() === titulo)?.getAttribute("src") ?? null;
   const parrafos = Array.from(ficha.querySelectorAll("p")).map(p => p.textContent?.trim() ?? "").sort((a, b) => b.length - a.length);
   const datos = { slug, title: titulo, cover_url: portada, description: parrafos[0] || null, generos, url_original: url };
+  return { primera, datos };
+}
+
+/** Una tarjeta necesita la carátula de la ficha, incluso si la obra tiene cientos de capítulos. */
+export async function portadaIkigai(slug: string) {
+  const { datos } = await primeraFichaIkigai(slug);
+  return datos.cover_url;
+}
+
+/**
+ * Ficha de una serie con TODOS sus capítulos.
+ *
+ * Su ficha muestra 24 capítulos por página (con el parámetro "pagina"), así
+ * que se recorren todas hasta que dejan de aparecer capítulos nuevos.
+ */
+async function serieIkigaiDeLaFuente(slug: string, onPartial?: (ficha: FichaIkigai) => void, signal?: AbortSignal): Promise<FichaIkigai> {
+  const { primera, datos } = await primeraFichaIkigai(slug, signal);
+  const url = datos.url_original;
   const capitulos: CapituloIkigai[] = [];
   const vistos = new Set<string>();
   const agregar = (doc: Document) => {

@@ -152,11 +152,11 @@ function ListaFuentes() {
                     className="flex min-w-0 flex-1 items-center gap-4"
                   >
                     <div className="h-20 w-14 shrink-0 overflow-hidden rounded-md bg-panel">
-                      {s.cover_url && (
+                      {(s.cover_url || s.source === "ikigai") && (
                         <PortadaExterna
                           source={s.source}
                           externalId={s.external_id}
-                          src={s.cover_url}
+                          src={s.cover_url || undefined}
                           alt=""
                           loading="lazy"
                           referrerPolicy="no-referrer"
@@ -209,12 +209,12 @@ function ListaFuentes() {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-3 border-b border-line pb-3">
-            {serieMenu.cover_url && (
+            {(serieMenu.cover_url || serieMenu.source === "ikigai") && (
               <div className="h-14 w-10 shrink-0 overflow-hidden rounded bg-panel">
                 <PortadaExterna
                   source={serieMenu.source}
                   externalId={serieMenu.external_id}
-                  src={serieMenu.cover_url}
+                  src={serieMenu.cover_url || undefined}
                   alt=""
                   className="h-full w-full object-cover"
                 />

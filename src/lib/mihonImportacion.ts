@@ -53,7 +53,7 @@ export function portadaMihon(url: string): string | null {
     const u = new URL(url);
     const dominios = ["ikigaimangas.cloud", "olympusxyz.com", "olympusscanlation.com", "olympusbiblioteca.com", "imagesolymp.xyz", "leercapitulo.co", "leercapitulo.com", "lectormanga.com", "tumangaonline.com", "zonatmo.com", "otakuteca.com"];
     if (u.protocol !== "https:" || u.username || u.password || u.port || url.length > 4096 ||
-        !dominios.some((d) => u.hostname === d || u.hostname.endsWith("." + d))) return null;
+        (u.hostname !== "img2.1ikvisim.site" && !dominios.some((d) => u.hostname === d || u.hostname.endsWith("." + d)))) return null;
     return url;
   } catch { return null; }
 }

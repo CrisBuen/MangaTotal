@@ -651,11 +651,11 @@ export default function BibliotecaPage() {
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {h.cover_url && (
+                                {(h.cover_url || h.source === "ikigai") && (
                                   <PortadaExterna
                                     source={h.source}
                                     externalId={h.external_id}
-                                    src={h.cover_url}
+                                    src={h.cover_url || undefined}
                                     alt={h.title}
                                     className="h-full w-full object-cover"
                                     loading="lazy"
@@ -730,11 +730,11 @@ export default function BibliotecaPage() {
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {g.cover_url && (
+                                {(g.cover_url || g.source === "ikigai") && (
                                   <PortadaExterna
                                     source={g.source}
                                     externalId={g.external_id}
-                                    src={g.cover_url}
+                                    src={g.cover_url || undefined}
                                     alt={g.title}
                                     className="h-full w-full object-cover"
                                     loading="lazy"
@@ -846,11 +846,11 @@ export default function BibliotecaPage() {
                               className="block transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {g.cover_url && (
+                                {(g.cover_url || g.source === "ikigai") && (
                                   <PortadaExterna
                                     source={g.source}
                                     externalId={g.external_id}
-                                    src={g.cover_url}
+                                    src={g.cover_url || undefined}
                                     alt={g.title}
                                     className="h-full w-full object-cover"
                                     loading="lazy"
@@ -952,11 +952,11 @@ export default function BibliotecaPage() {
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"
                             >
                               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
-                                {g.cover_url && (
+                                {(g.cover_url || g.source === "ikigai") && (
                                   <PortadaExterna
                                     source={g.source}
                                     externalId={g.external_id}
-                                    src={g.cover_url}
+                                    src={g.cover_url || undefined}
                                     alt={g.title}
                                     className="h-full w-full object-cover"
                                     loading="lazy"

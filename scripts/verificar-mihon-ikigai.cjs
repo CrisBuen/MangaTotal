@@ -74,6 +74,9 @@ test("identificadores exactos y fuentes no reconocidas no se adivinan", () => {
   assert.equal(imp.fuenteMihon("Fuente parecida a Ikigai"), null);
   assert.equal(imp.portadaMihon("https://127.0.0.1/a.webp"), null);
   assert.equal(imp.portadaMihon("https://image2.ikigaimangas.cloud.evil.example/a.webp"), null);
+  const portadaActual = "https://img2.1ikvisim.site/serie.webp";
+  assert.equal(imp.portadaMihon(portadaActual), portadaActual);
+  assert.equal(imp.portadaMihon(portadaActual.replace(".site/", ".site.evil.example/")), null);
 });
 const entrada = () => imp.prepararMihon(fmt.decodificarMihon(new Uint8Array(respaldo(manga())))).entradas[0];
 test("validación de servidor rechaza rutas, páginas, títulos y portadas peligrosas", () => {

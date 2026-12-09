@@ -5,6 +5,13 @@
 Integrada con su permiso. Su nombre y un enlace a su sitio aparecen en cada
 serie y en cada capítulo.
 
+09/12/2026: el catálogo y la ficha de «El Más Joven Esconde Muchas cosas»
+sirven sus carátulas desde img2.1ikvisim.site. Biblioteca y Fuentes recuperan
+la imagen desde la primera página de la ficha cuando la obra guardada no
+tiene carátula o conserva el enlace del CDN anterior. Dos tarjetas de la
+misma obra comparten la consulta. El dominio nuevo sirve las imágenes
+directamente al dispositivo y no requiere actualizar el binario.
+
 25/11/2026: visorikigai.gettocaboca.com devolvió HTTP 526 (certificado SSL de
 origen inválido en Cloudflare). Se verificó que visualikigai.com ->
 zonaikigai.gamesview.shop -> visualikigai.treefy.online redirigen hacia
