@@ -185,6 +185,12 @@ export async function catalogo(page: number, filtros: FiltrosOlympus = {}) {
       return await novedades(page);
     } catch (err) {
       console.warn("[olympus] falló novedades, usando catálogo estándar como respaldo", err);
+      if (page === 1) {
+        const home = await portada().catch(() => null);
+        if (home?.novedades.length) {
+          return { series: home.novedades, page, last_page: 1, total: home.novedades.length };
+        }
+      }
       const data = await olympusFetch<{
         data: { series: { current_page: number; last_page: number; total: number; data: OlySerieLista[] } };
       }>(`${OLYMPUS_WEB}/api/series?page=${page}`, 300);
@@ -533,21 +539,25 @@ export async function paginas(chapterId: number, tipo: string = "comic", slug: s
  * Portada de la home de Olympus: sus series populares y los últimos
  * capítulos publicados, tal como los ordena su propio sitio.
  */
-export async function portada() {
-  const data = await olympusFetch<{
-    data: {
-      popular_comics: string | OlySerieLista[];
-      novels: OlySerieLista[];
-      new_chapters: (OlySerieLista & {
-        last_chapters: { id: number; name: string; published_at: string }[];
-      })[];
-    };
-  }>(`${OLYMPUS_WEB}/api/homepage`, 300);
+interface PortadaOlympus {
+  data: {
+    popular_comics: string | OlySerieLista[];
+    novels: OlySerieLista[];
+    new_chapters: (OlySerieLista & {
+      last_chapters: { id: number; name: string; published_at: string }[];
+    })[];
+  };
+}
 
+export async function portada() {
+  return leerPortadaOlympus(await olympusFetch<PortadaOlympus>(`${OLYMPUS_WEB}/api/homepage`, 300));
+}
+
+export function leerPortadaOlympus(data: PortadaOlympus) {
   const d = data.data;
   // popular_comics a veces llega como JSON dentro de un string
-  const populares: OlySerieLista[] =
-    typeof d.popular_comics === "string" ? JSON.parse(d.popular_comics) : (d.popular_comics ?? []);
+  const populares: OlySerieLista[] = typeof d.popular_comics === "string"
+    ? JSON.parse(d.popular_comics) : (d.popular_comics ?? []);
 
   return {
     populares: populares.map(serieResumen),
@@ -595,7 +605,13 @@ export async function novedades(page: number) {
   });
   if (!res.ok) throw new Error(`Olympus respondió ${res.status} en sus novedades`);
 
-  const html = await res.text();
+  const resultado = leerNovedadesOlympus(await res.text(), page);
+  olympusMemCache.set(cacheKey, { value: resultado, expiresAt: ahora + 180_000 });
+  return resultado;
+}
+
+/** El servidor y las apps reciben el mismo documento. No depender de la posición de la paginación. */
+export function leerNovedadesOlympus(html: string, page: number) {
   // el payload va dentro de <script ...__NUXT_DATA__...>[ ... ]</script>
   const marca = html.indexOf("__NUXT_DATA__");
   const abre = marca >= 0 ? html.indexOf(">", marca) + 1 : -1;
@@ -605,8 +621,20 @@ export async function novedades(page: number) {
   }
 
   const plano = JSON.parse(html.slice(abre, cierra)) as unknown[];
-  const raiz = plano[3] as Record<string, number>;
-  const nodo = plano[raiz[Object.keys(raiz)[0]]] as Record<string, number>;
+  if (!Array.isArray(plano)) throw new Error("Olympus no entregó sus novedades");
+  // Nuxt puede envolver data en ShallowReactive. Antes el nodo era indirecto,
+  // ahora contiene current_page y data en el mismo objeto.
+  const candidatos = plano.filter((v): v is Record<string, number> => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    const p = v as Record<string, number>;
+    return plano[p.current_page] === page && typeof plano[p.last_page] === "number" &&
+      Array.isArray(plano[p.data]) && (plano[p.data] as unknown[]).some(i => {
+        const serie = typeof i === "number" ? plano[i] : null;
+        return serie && typeof serie === "object" && "slug" in serie && "last_chapters" in serie;
+      });
+  });
+  if (candidatos.length !== 1) throw new Error("No se identificaron los lanzamientos de Olympus");
+  const [nodo] = candidatos;
 
   /**
    * En este formato TODOS los valores son índices dentro del mismo array:
@@ -632,7 +660,7 @@ export async function novedades(page: number) {
     })[]) ?? [];
 
   const resultado = {
-    series: items.filter(Boolean).map((s) => ({
+    series: items.filter(s => s?.slug && s.name).map((s) => ({
       ...serieResumen(s),
       // en esta vista el estado viene como texto, no como objeto
       status: typeof s.status === "string" ? s.status : (s.status?.name ?? null),
@@ -645,7 +673,7 @@ export async function novedades(page: number) {
     total: (resolver(nodo.total) as number) ?? items.length,
   };
 
-  olympusMemCache.set(cacheKey, { value: resultado, expiresAt: ahora + 180_000 });
+  if (!resultado.series.length) throw new Error("Olympus no devolvió lanzamientos válidos");
   return resultado;
 }
 

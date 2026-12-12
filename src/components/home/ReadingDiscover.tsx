@@ -30,6 +30,8 @@ import { isPlayStoreApp } from "@/lib/appVersion";
 import { EHENTAI_CATEGORIAS, EHENTAI_IDIOMAS, type SerieEhentai } from "@/lib/ehentai";
 import { pedirCatalogoEhentai } from "@/lib/ehentaiCliente";
 import { HITOMI_POPULAR_TAGS, HITOMI_TIPOS } from "@/lib/hitomiTipos";
+import { pedirCatalogoOlympus, type SerieOlympus } from "@/lib/olympusCliente";
+import { cargarConCacheAndroid } from "@/lib/androidCache";
 
 function decodificarHtml(texto: string): string {
   return texto
@@ -92,6 +94,32 @@ const OLYMPUS_ORDENES = [
   { id: "capitulos", name: "Más capítulos" },
   { id: "az", name: "A–Z" },
 ];
+
+// Descubrir también necesita el puente de las apps cuando la consulta web falla.
+// Los géneros deben llegar como filtros, no como una búsqueda de texto.
+function filaOlympus(
+  filtros: { orden: string } | { genero: number },
+  subtitulo: (serie: SerieOlympus) => string
+) {
+  return async (signal: AbortSignal): Promise<CardItem[]> => {
+    const params = new URLSearchParams({ page: "1", orden: "orden" in filtros ? filtros.orden : "novedades" });
+    if ("genero" in filtros) params.set("genero", String(filtros.genero));
+    const data = await cargarConCacheAndroid(`explorar:olympus:${params}`, async limite => {
+      const respuesta = await pedirCatalogoOlympus(1, filtros, false, limite);
+      if (!respuesta.series.length) throw new Error("Olympus no devolvió series");
+      return respuesta;
+    }, { publicCache: true, freshForMs: 15 * 60000, maxAgeMs: 86400000, timeoutMs: 30000 });
+    if (signal.aborted) return [];
+    return data.series.map(item => ({
+      id: String(item.slug || item.id),
+      title: item.title,
+      cover_url: item.cover_url,
+      href: `/externo/olympus/${item.slug}`,
+      tipo: item.type,
+      meta: subtitulo(item),
+    }));
+  };
+}
 
 const TMO_TOP_GENEROS = [
   { id: "1", name: "Acción" },
@@ -614,103 +642,55 @@ export function ReadingDiscover() {
           <UniversalRail
             title="Nuevos lanzamientos · Olympus"
             href="/explorar?fuente=olympus&oly_orden=novedades"
-            fetchUrl="/api/externo/olympus/series?orden=novedades"
             isSaved={(item) => guardada("olympus", item.id, item.tipo)}
-            mapResponse={(data) =>
-              (Array.isArray(data?.series) ? data.series : []).map((item: any) => ({
-                id: String(item.slug || item.id),
-                title: item.title,
-                cover_url: item.cover_url,
-                href: `/externo/olympus/${item.slug}`,
-                tipo: item.type,
-                meta: item.ultimos?.length ? `Cap. ${item.ultimos[0].name}` : item.chapter_count !== null ? `${item.chapter_count} caps.` : "Lanzamiento",
-              }))
-            }
+            loader={filaOlympus({ orden: "novedades" }, item =>
+              item.ultimos?.length ? `Cap. ${item.ultimos[0].name}` : item.chapter_count !== null ? `${item.chapter_count} caps.` : "Lanzamiento"
+            )}
           />
 
           <UniversalRail
             title="Populares · Olympus"
             href="/explorar?fuente=olympus&oly_orden=populares"
-            fetchUrl="/api/externo/olympus/series?orden=populares"
             isSaved={(item) => guardada("olympus", item.id, item.tipo)}
-            mapResponse={(data) =>
-              (Array.isArray(data?.series) ? data.series : []).map((item: any) => ({
-                id: String(item.slug || item.id),
-                title: item.title,
-                cover_url: item.cover_url,
-                href: `/externo/olympus/${item.slug}`,
-                tipo: item.type,
-                meta: item.status || item.type || "Popular",
-              }))
-            }
+            loader={filaOlympus({ orden: "populares" }, item =>
+              item.status || item.type || "Popular"
+            )}
           />
 
           <UniversalRail
             title="Más vistas · Olympus"
             href="/explorar?fuente=olympus&oly_orden=vistas"
-            fetchUrl="/api/externo/olympus/series?orden=vistas"
             isSaved={(item) => guardada("olympus", item.id, item.tipo)}
-            mapResponse={(data) =>
-              (Array.isArray(data?.series) ? data.series : []).map((item: any) => ({
-                id: String(item.slug || item.id),
-                title: item.title,
-                cover_url: item.cover_url,
-                href: `/externo/olympus/${item.slug}`,
-                tipo: item.type,
-                meta: item.chapter_count !== null ? `${item.chapter_count} caps.` : "Más leída",
-              }))
-            }
+            loader={filaOlympus({ orden: "vistas" }, item =>
+              item.chapter_count !== null ? `${item.chapter_count} caps.` : "Más leída"
+            )}
           />
 
           <UniversalRail
             title="Más capítulos · Olympus"
             href="/explorar?fuente=olympus&oly_orden=capitulos"
-            fetchUrl="/api/externo/olympus/series?orden=capitulos"
             isSaved={(item) => guardada("olympus", item.id, item.tipo)}
-            mapResponse={(data) =>
-              (Array.isArray(data?.series) ? data.series : []).map((item: any) => ({
-                id: String(item.slug || item.id),
-                title: item.title,
-                cover_url: item.cover_url,
-                href: `/externo/olympus/${item.slug}`,
-                tipo: item.type,
-                meta: item.chapter_count !== null ? `${item.chapter_count} caps.` : item.type || "Manhwa",
-              }))
-            }
+            loader={filaOlympus({ orden: "capitulos" }, item =>
+              item.chapter_count !== null ? `${item.chapter_count} caps.` : item.type || "Manhwa"
+            )}
           />
 
           <UniversalRail
             title="Isekai y Sistema · Olympus"
             href="/explorar?fuente=olympus&oly_genero=42"
-            fetchUrl="/api/externo/olympus/series?genero=42"
             isSaved={(item) => guardada("olympus", item.id, item.tipo)}
-            mapResponse={(data) =>
-              (Array.isArray(data?.series) ? data.series : []).map((item: any) => ({
-                id: String(item.slug || item.id),
-                title: item.title,
-                cover_url: item.cover_url,
-                href: `/externo/olympus/${item.slug}`,
-                tipo: item.type,
-                meta: item.chapter_count !== null ? `${item.chapter_count} caps.` : "Isekai",
-              }))
-            }
+            loader={filaOlympus({ genero: 42 }, item =>
+              item.chapter_count !== null ? `${item.chapter_count} caps.` : "Isekai"
+            )}
           />
 
           <UniversalRail
             title="Murim y Acción · Olympus"
             href="/explorar?fuente=olympus&oly_genero=21"
-            fetchUrl="/api/externo/olympus/series?genero=21"
             isSaved={(item) => guardada("olympus", item.id, item.tipo)}
-            mapResponse={(data) =>
-              (Array.isArray(data?.series) ? data.series : []).map((item: any) => ({
-                id: String(item.slug || item.id),
-                title: item.title,
-                cover_url: item.cover_url,
-                href: `/externo/olympus/${item.slug}`,
-                tipo: item.type,
-                meta: item.chapter_count !== null ? `${item.chapter_count} caps.` : "Murim",
-              }))
-            }
+            loader={filaOlympus({ genero: 21 }, item =>
+              item.chapter_count !== null ? `${item.chapter_count} caps.` : "Murim"
+            )}
           />
         </>
       )}

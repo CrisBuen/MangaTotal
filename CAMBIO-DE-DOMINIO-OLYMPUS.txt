@@ -2,6 +2,16 @@
  QUÉ HACER SI OLYMPUS SCANLATION CAMBIA DE DOMINIO
 ===========================================================================
 
+12/12/2026: Descubrir devolvía 502 en producción aun cuando /api/homepage,
+/capitulos y /api/series respondían desde el dispositivo. Las seis filas de
+Olympus ahora usan pedirCatalogoOlympus y la caché compartida con Explorar.
+La paginación de __NUXT_DATA__ llegó directamente en plano[3]. Se identifica
+por la página y las series con last_chapters, sin fijar una posición. Si falla
+la primera página, /api/homepage aporta new_chapters y popular_comics.
+Solo para vistas y cantidad de capítulos se prefiere el índice del servidor.
+Ante un fallo las apps comparten un índice local de métricas durante 6 horas.
+Pruebas: node --test scripts/verificar-referencias-lectura.cjs
+
 09/12/2026: las carátulas ahora salen de img.imolbl1.site. El servidor anterior
 media.imagesolymp.xyz dio error de certificado. Los enlaces guardados conservan
 su ruta /comics/covers/ o /novels/covers/ en el dominio actual. Las apps consultan

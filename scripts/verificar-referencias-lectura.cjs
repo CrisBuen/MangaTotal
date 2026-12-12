@@ -39,6 +39,65 @@ function cargar(archivo, mocks = {}, globals = {}, cache = new Map()) {
 const ids = ["1202575895160651779", "1206272332840796162"];
 const referencias = cargar("src/lib/referenciasLectura.ts");
 const identidades = cargar("src/lib/identidadBiblioteca.ts");
+
+test("Olympus localiza las novedades en Nuxt aunque cambie el índice de la paginación", () => {
+  const { leerNovedadesOlympus } = cargar("src/lib/olympus.ts");
+  for (const posicion of [3, 4, 22]) {
+    const plano = [{ data: 1 }, ["ShallowReactive", 2], { capitulos: posicion }, {}, {},
+      1, 61, [8], { id: 9, name: 10, slug: 11, last_chapters: 12 }, 139, "Serie", "serie",
+      [13], { id: 14, name: 15 }, 136724, "109", 911];
+    plano[posicion] = { current_page: 5, last_page: 6, data: 7, total: 16 };
+    const html = '<script id="__NUXT_DATA__">' + JSON.stringify(plano) + '</script>';
+    const primera = leerNovedadesOlympus(html, 1);
+    assert.equal(primera.series[0].slug, "serie");
+    assert.equal(primera.series[0].ultimos[0].name, "109");
+    assert.equal(primera.last_page, 61);
+    assert.throws(() => leerNovedadesOlympus(html, 2));
+  }
+});
+
+test("Olympus en las apps conserva populares, géneros y novedades sin depender de la ruta web", async () => {
+  const serie = { id: 1, slug: "obra", name: "Obra", type: "comic" };
+  const pedidos = [];
+  const api = cargar("src/lib/olympusCliente.ts", {
+    "./fuenteNativa": {
+      fuenteNativaDisponible: () => true,
+      DesafioPendiente: class extends Error {},
+      traerTexto: async () => "<html>Sin Nuxt</html>",
+      traerJson: async url => {
+        pedidos.push(url);
+        if (url.endsWith("/api/homepage")) return { data: {
+          popular_comics: JSON.stringify([serie]), new_chapters: [{ ...serie, last_chapters: [{ name: "17" }] }],
+        } };
+        return { data: { series: { data: [serie], current_page: 1, last_page: 1, total: 1 } } };
+      },
+    },
+  });
+  assert.equal((await api.pedirCatalogoOlympus(1, { orden: "populares" })).series[0].slug, "obra");
+  assert.equal((await api.pedirCatalogoOlympus(1, { orden: "novedades" })).series[0].ultimos[0].name, "17");
+  await api.pedirCatalogoOlympus(1, { genero: 42 });
+  assert.equal(pedidos.at(-1), "https://olympusxyz.com/api/series?page=1&genres=42");
+});
+
+test("Olympus ante 502 conserva el orden por vistas y capítulos con un solo índice nativo", async () => {
+  let consultas = 0;
+  const api = cargar("src/lib/olympusCliente.ts", {
+    "./fuenteNativa": {
+      fuenteNativaDisponible: () => true,
+      traerJson: async url => {
+        consultas++;
+        const id = Number(new URL(url).searchParams.get("page"));
+        return { data: { series: { last_page: 2, data: [
+          { id, name: "Serie " + id, slug: "serie-" + id, total_views: 100 - id, chapter_count: id },
+        ] } } };
+      },
+    },
+  }, { fetch: async () => ({ ok: false, status: 502 }), window: { setTimeout, clearTimeout }, AbortController });
+  const [vistas, capitulos] = await Promise.all(["vistas", "capitulos"].map(orden => api.pedirCatalogoOlympus(1, { orden })));
+  assert.equal(vistas.series[0].id, 1);
+  assert.equal(capitulos.series[0].id, 2);
+  assert.equal(consultas, 2);
+});
 test("Biblioteca reconoce el slug renovado sin cambiar la entrada importada", () => {
   const guardada = Object.freeze({ source: "olympus", external_id: "mercenario-20260827-110518270", slug: "mercenario-20260827-110518270", type: "comic", last_chapter_name: "105" });
   const actual = "mercenario-20260923-080456839";

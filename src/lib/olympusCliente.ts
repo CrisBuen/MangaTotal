@@ -1,5 +1,6 @@
 import { fuenteNativaDisponible, traerJson, traerTexto, DesafioPendiente } from "./fuenteNativa";
-import { OLYMPUS_WEB, type FiltrosOlympus } from "./olympus";
+import { OLYMPUS_WEB, leerNovedadesOlympus, leerPortadaOlympus, type FiltrosOlympus } from "./olympus";
+import { cargarConCacheAndroid } from "./androidCache";
 import { aliasOlympus } from "./referenciasLectura";
 
 export interface SerieOlympus {
@@ -9,6 +10,7 @@ export interface SerieOlympus {
   cover_url: string | null;
   status: string | null;
   chapter_count: number | null;
+  total_views?: number;
   type: string;
   url_original: string;
   ultimos?: { id: number; name: string; published_at: string }[];
@@ -32,72 +34,6 @@ export interface CapituloDataOlympus {
   slug?: string;
 }
 
-/** Desempaqueta el payload __NUXT_DATA__ de la sección /capitulos de Olympus. */
-function parsearNovedadesNuxt(html: string, page: number): {
-  series: SerieOlympus[];
-  page: number;
-  last_page: number;
-  total: number;
-} {
-  const marca = html.indexOf("__NUXT_DATA__");
-  const abre = marca >= 0 ? html.indexOf(">", marca) + 1 : -1;
-  const cierra = abre > 0 ? html.indexOf("</script>", abre) : -1;
-  if (abre <= 0 || cierra <= abre) {
-    throw new Error("Formato Nuxt no encontrado");
-  }
-
-  const plano = JSON.parse(html.slice(abre, cierra)) as unknown[];
-  const raiz = plano[3] as Record<string, number>;
-  const nodo = plano[raiz[Object.keys(raiz)[0]]] as Record<string, number>;
-
-  const resolver = (indice: unknown, nivel = 0): unknown => {
-    if (typeof indice !== "number" || nivel > 8) return null;
-    const v = plano[indice];
-    if (Array.isArray(v)) return v.map((i) => resolver(i, nivel + 1));
-    if (v && typeof v === "object") {
-      const salida: Record<string, unknown> = {};
-      for (const [k, i] of Object.entries(v)) salida[k] = resolver(i, nivel + 1);
-      return salida;
-    }
-    return v ?? null;
-  };
-
-  const rawItems = resolver(nodo.data);
-  const items: unknown[] = Array.isArray(rawItems) ? rawItems : [];
-
-  return {
-    series: items
-      .filter((s): s is Record<string, unknown> => typeof s === "object" && s !== null)
-      .map((s) => ({
-        id: Number(s.id),
-        slug: String(s.slug ?? ""),
-        title: String(s.name ?? ""),
-        cover_url: typeof s.cover === "string" ? s.cover : null,
-        status:
-          typeof s.status === "string"
-            ? s.status
-            : s.status && typeof s.status === "object"
-              ? String((s.status as Record<string, unknown>).name ?? "")
-              : null,
-        chapter_count: typeof s.chapter_count === "number" ? s.chapter_count : null,
-        type: String(s.type || "comic"),
-        url_original: `${OLYMPUS_WEB}/series/${s.type || "comic"}-${s.slug}`,
-        ultimos: Array.isArray(s.last_chapters)
-          ? s.last_chapters
-              .filter((c): c is Record<string, unknown> => typeof c === "object" && c !== null)
-              .map((c) => ({
-                id: Number(c.id),
-                name: String(c.name ?? ""),
-                published_at: String(c.published_at ?? ""),
-              }))
-          : undefined,
-      })),
-    page: (resolver(nodo.current_page) as number) ?? page,
-    last_page: (resolver(nodo.last_page) as number) ?? 1,
-    total: (resolver(nodo.total) as number) ?? items.length,
-  };
-}
-
 function normalizarTexto(texto: string): string {
   return texto
     .normalize("NFD")
@@ -119,6 +55,7 @@ function mapearSerieNativa(item: Record<string, unknown>): SerieOlympus {
         ? String((item.status as Record<string, unknown>).name ?? "")
         : null,
     chapter_count: typeof item.chapter_count === "number" ? item.chapter_count : null,
+    total_views: Number(item.total_views) || 0,
     type: tipo,
     url_original: `${OLYMPUS_WEB}/series/${tipo}-${slug}`,
   };
@@ -130,7 +67,7 @@ const indiceFiltradoNativoCache = new Map<string, { items: SerieOlympus[]; expir
  * Recorre todas las páginas del subconjunto filtrado (género/estado/tipo) cuando
  * se combina una búsqueda por texto con filtros que `/api/series/list` no trae.
  */
-async function obtenerIndiceFiltradoNativo(filtros: FiltrosOlympus): Promise<SerieOlympus[]> {
+async function obtenerIndiceFiltradoNativo(filtros: FiltrosOlympus, signal?: AbortSignal): Promise<SerieOlympus[]> {
   const clave = `${filtros.genero ?? ""}:${filtros.estado ?? ""}:${filtros.tipo ?? ""}`;
   const ahora = Date.now();
   const guardado = indiceFiltradoNativoCache.get(clave);
@@ -151,16 +88,20 @@ async function obtenerIndiceFiltradoNativo(filtros: FiltrosOlympus): Promise<Ser
   const primera = await traerJson<RespPagina>(armarUrl(1));
   const todas: SerieOlympus[] = (primera.data?.series?.data ?? []).map(mapearSerieNativa);
   const totalPaginas = Math.max(1, primera.data?.series?.last_page ?? 1);
+  if (signal && (!todas.length || totalPaginas > 150)) throw new Error("Índice de Olympus no disponible");
 
   if (totalPaginas > 1) {
     const LOTE = 6;
     for (let desde = 2; desde <= totalPaginas; desde += LOTE) {
+      if (signal?.aborted) throw new DOMException("Carga cancelada", "AbortError");
       const lote = [];
       for (let p = desde; p < desde + LOTE && p <= totalPaginas; p++) {
-        lote.push(traerJson<RespPagina>(armarUrl(p)).catch(() => null));
+        const consulta = traerJson<RespPagina>(armarUrl(p));
+        lote.push(signal ? consulta : consulta.catch(() => null));
       }
       const resultados = await Promise.all(lote);
       for (const r of resultados) {
+        if (signal && !r?.data?.series?.data?.length) throw new Error("Índice incompleto de Olympus");
         if (!r?.data?.series?.data) continue;
         todas.push(...r.data.series.data.map(mapearSerieNativa));
       }
@@ -169,6 +110,11 @@ async function obtenerIndiceFiltradoNativo(filtros: FiltrosOlympus): Promise<Ser
 
   indiceFiltradoNativoCache.set(clave, { items: todas, expiresAt: ahora + 15 * 60_000 });
   return todas;
+}
+
+async function portadaNativa() {
+  const datos = await traerJson<Parameters<typeof leerPortadaOlympus>[0]>(`${OLYMPUS_WEB}/api/homepage`);
+  return leerPortadaOlympus(datos);
 }
 
 /** Consulta directa mediante el puente nativo de Android o Windows PC. */
@@ -182,13 +128,37 @@ async function catalogoNativoDirecto(
   total: number;
 }> {
   const sinFiltros = !filtros.q && !filtros.genero && !filtros.estado && !filtros.tipo;
+  if (sinFiltros && filtros.orden === "populares") {
+    const { populares } = await portadaNativa();
+    if (!populares.length) throw new Error("Olympus no devolvió sus populares");
+    return { series: populares, page: 1, last_page: 1, total: populares.length };
+  }
   if (sinFiltros && (filtros.orden === "novedades" || !filtros.orden)) {
     try {
       const html = await traerTexto(`${OLYMPUS_WEB}/capitulos?page=${page}`);
-      return parsearNovedadesNuxt(html, page);
-    } catch {
+      return leerNovedadesOlympus(html, page);
+    } catch (err) {
+      if (err instanceof DesafioPendiente) throw err;
+      if (page === 1) {
+        const home = await portadaNativa().catch(() => null);
+        if (home?.novedades.length) {
+          return { series: home.novedades, page, last_page: 1, total: home.novedades.length };
+        }
+      }
       // Si falla la extracción de Nuxt, cae al catálogo estándar
     }
+  }
+
+  // Solo como respaldo de los dos órdenes globales. /series/list omite las
+  // métricas, así que ambos comparten el mismo índice y su caché en el dispositivo.
+  if (sinFiltros && (filtros.orden === "vistas" || filtros.orden === "capitulos")) {
+    const indice = await cargarConCacheAndroid("olympus:metricas:v1", signal =>
+      obtenerIndiceFiltradoNativo({}, signal), {
+        publicCache: true, freshForMs: 6 * 3600000, maxAgeMs: 86400000, timeoutMs: 30000,
+      });
+    const clave = filtros.orden === "vistas" ? "total_views" : "chapter_count";
+    const ordenadas = [...indice].sort((a, b) => (b[clave] ?? 0) - (a[clave] ?? 0));
+    return { series: ordenadas.slice((page - 1) * 24, page * 24), page, last_page: Math.ceil(indice.length / 24), total: indice.length };
   }
 
   // La API /api/series de Olympus ignora el texto buscado y solo devuelve 15 series
@@ -518,8 +488,8 @@ export async function capituloNativoDirecto(
 
 /**
  * Consulta del catálogo con fallback transparente:
- * 1. Intenta la API de MangaTotal en Vercel.
- * 2. Si falla y la app tiene puente nativo (Android o Windows PC), consulta directo a Olympus.
+ * Las apps piden los listados simples desde el dispositivo. Para los dos
+ * órdenes que requieren todo el catálogo se prefiere el índice del servidor.
  */
 export async function pedirCatalogoOlympus(
   page: number,
@@ -539,6 +509,18 @@ export async function pedirCatalogoOlympus(
   if (filtros.estado) params.set("estado", String(filtros.estado));
   if (filtros.tipo) params.set("tipo", filtros.tipo);
 
+  const nativo = fuenteNativaDisponible();
+  const directo = nativo && !filtros.q && filtros.orden !== "vistas" && filtros.orden !== "capitulos" &&
+    (filtros.orden !== "populares" || (!filtros.genero && !filtros.estado && !filtros.tipo));
+  if (directo) {
+    try {
+      return await catalogoNativoDirecto(page, filtros);
+    } catch (err) {
+      if (signal?.aborted || err instanceof DesafioPendiente) throw err;
+      // Una app antigua puede no reconocer el dominio. Conservar el recorrido web.
+    }
+  }
+
   try {
     const res = await fetch(`/api/externo/olympus/series?${params.toString()}`, {
       cache: fresco ? "no-store" : "default",
@@ -552,14 +534,7 @@ export async function pedirCatalogoOlympus(
     if (signal?.aborted) throw err;
   }
 
-  if (fuenteNativaDisponible()) {
-    try {
-      return await catalogoNativoDirecto(page, filtros);
-    } catch (err) {
-      if (err instanceof DesafioPendiente) throw err;
-      throw err;
-    }
-  }
+  if (nativo && !directo && !signal?.aborted) return catalogoNativoDirecto(page, filtros);
 
   throw new Error("No se pudo conectar con el catálogo de Olympus");
 }
