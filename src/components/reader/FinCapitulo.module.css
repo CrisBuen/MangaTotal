@@ -1,0 +1,78 @@
+.pie {
+  --lila: #c4afff;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 24px 18px max(32px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.fin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #dddce7;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fin::before, .fin::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-inline: 4px;
+  background: var(--border);
+}
+
+.fin svg { color: var(--lila); flex: none; }
+.acciones { display: flex; gap: 8px; }
+.acciones[data-rtl="true"], .acciones[data-rtl="true"] a { flex-direction: row-reverse; }
+.acciones a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background .16s, color .16s;
+}
+
+.acciones svg { flex: none; }
+.anterior { max-width: 30%; }
+.volver, .anterior { color: #d6d7e2; }
+.acciones .principal {
+  flex: 1;
+  background: var(--lila);
+  border-color: transparent;
+  color: #1b1230;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.credito {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  text-wrap: balance;
+}
+
+.credito a { color: var(--lila); }
+@media (hover: hover) {
+  .acciones a:hover { background: var(--surface-3); }
+  .acciones .principal:hover { background: #d7c9ff; }
+}
+
+/* La rueda de ajustes flota abajo a la derecha en teléfonos y tabletas. */
+@media (max-width: 680px) {
+  .pie { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .acciones a { padding-inline: 8px; gap: 5px; }
+}

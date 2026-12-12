@@ -473,7 +473,7 @@ export function SeccionAnimeExterno({ busqueda, soloGuardados = false, soloHisto
         ) : (
           <div className={grillaBiblioteca(opciones)} data-vista={opciones.vista} data-titulos={opciones.titulos}>
             {visibles.map((entrada) => (
-              <div key={`${entrada.source}:${entrada.external_id}`} className="relative min-w-0 pb-8">
+              <div key={`${entrada.source}:${entrada.external_id}`} className="biblioteca-obra relative min-w-0">
               <Link
                 key={`${entrada.source}:${entrada.external_id}`}
                 href={entrada.href}

@@ -206,21 +206,29 @@ export default function SerieCwPage(props: { params: Promise<{ id: string }> }) 
 
       {/* capítulos: rejilla de números, que es como se recorre una serie larga */}
       <section>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="font-display text-3xl font-bold leading-none text-ink">
-            Capítulos
-          </h2>
-          <div className="flex items-center gap-2">
-          {!refresco.android && <button type="button" onClick={refresco.refrescar} disabled={refresco.refrescando}
-            className="rounded-md border border-line px-3 py-2 font-mono text-[11px] font-bold text-subtle disabled:opacity-60">
-            {refresco.refrescando ? "Actualizando…" : "↻ Actualizar"}
-          </button>}
-          <button
-            onClick={() => setOrden(orden === "asc" ? "desc" : "asc")}
-            className="inline-flex min-h-11 items-center rounded-md border border-line px-4 font-mono text-[11px] font-bold tracking-[0.06em] text-subtle transition hover:border-line-strong hover:text-ink"
-          >
-            {orden === "asc" ? "Del 1 al último" : "Del último al 1"}
-          </button>
+        <div className="cap-cabecera">
+          <h2>Capítulos <span>{capitulos.length}</span></h2>
+          <div className="cap-acciones">
+            {!refresco.android && (
+              <button type="button" onClick={refresco.refrescar} disabled={refresco.refrescando} className="cap-actualizar"
+                aria-label={refresco.refrescando ? "Actualizando…" : "Actualizar capítulos"}>
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 5v6h-6M20 11a8 8 0 1 0-1.6 6" />
+                </svg>
+                <span>{refresco.refrescando ? "Actualizando…" : "Actualizar"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setOrden(orden === "asc" ? "desc" : "asc")}
+              className="cap-orden"
+              aria-label={orden === "asc" ? "Ordenar del último al primero" : "Ordenar del primero al último"}
+            >
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={orden === "asc" ? "M6 20V4m-4 4 4-4 4 4M13 6h3m-3 6h5m-5 6h8" : "M6 4v16m-4-4 4 4 4-4M13 6h8m-8 6h5m-5 6h3"} />
+              </svg>
+              {orden === "asc" ? "Más antiguos" : "Más recientes"}
+            </button>
           </div>
         </div>
 
@@ -229,7 +237,7 @@ export default function SerieCwPage(props: { params: Promise<{ id: string }> }) 
             Esta serie todavía no tiene capítulos publicados.
           </p>
         ) : (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+          <div className="cap-cuadricula grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
             {capitulos.map((c) => {
               const esActual =
                 c.id === progreso.ultimoId ||

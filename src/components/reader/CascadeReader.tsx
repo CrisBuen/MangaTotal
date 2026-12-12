@@ -1,8 +1,6 @@
 "use client";
 
-import { BotonVolver } from "./BotonVolver";
 import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
-import { EnlaceCapitulo } from "./EnlaceCapitulo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   guardarPosicionLector,
@@ -12,7 +10,7 @@ import {
 import { retryThroughProxy } from "./pageImage";
 import { isAndroidApp } from "@/lib/appVersion";
 import { usePrecargaDirecta } from "./usePrecargaMovil";
-import type { ChapterLink, ReaderPage } from "./types";
+import type { ReaderPage } from "./types";
 
 /** Cuánto insistir con el salto a la página guardada antes de rendirse. */
 const REINTENTO_MS = 8000;
@@ -41,19 +39,12 @@ const PROPORCION_INICIAL = "2 / 3";
 export function CascadeReader({
   pages,
   initialPage,
-  nextChapter,
-  seriesSlug,
-  seriesHref,
   onPageVisible,
   progressKey,
   headerOffset = 56,
 }: {
   pages: ReaderPage[];
   initialPage: number;
-  nextChapter: ChapterLink | null;
-  seriesSlug: string;
-  /** Destino del botón "Volver": series externas no tienen slug propio. */
-  seriesHref?: string;
   onPageVisible: (pageNumber: number) => void;
   /** Clave local del capítulo para recordar también el desplazamiento vertical sub-página. */
   progressKey?: string;
@@ -361,26 +352,6 @@ export function CascadeReader({
           />}
         </div>
       ))}
-
-      <div className="flex w-full flex-col items-center gap-4 border-t border-line py-12">
-        <p className="font-mono text-[11px] font-bold tracking-[0.08em] text-subtle">Fin del capítulo</p>
-        {nextChapter ? (
-          <EnlaceCapitulo
-            href={`/leer/${nextChapter.id}`}
-            data-next-chapter
-            className="inline-flex min-h-11 items-center rounded-md border border-accent bg-accent px-5 text-[13px] font-bold tracking-[0.08em] text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
-          >
-            Siguiente capítulo ({nextChapter.number}) →
-          </EnlaceCapitulo>
-        ) : (
-          <BotonVolver
-            href={seriesHref ?? `/serie/${seriesSlug}`}
-            className="inline-flex min-h-11 items-center rounded-md border border-line bg-panel px-5 text-[13px] font-bold tracking-[0.08em] text-ink transition hover:border-line-strong hover:bg-[var(--surface-raised)]"
-          >
-            Volver a la serie
-          </BotonVolver>
-        )}
-      </div>
     </div>
   );
 }

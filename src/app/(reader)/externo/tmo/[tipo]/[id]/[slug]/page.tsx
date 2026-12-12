@@ -160,28 +160,36 @@ export default function SerieTmoPage(props: {
       </div>
 
       <section>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-ink">
-            Capítulos
-          </h2>
-          <div className="flex items-center gap-2">
-          {!refresco.android && <button type="button" onClick={refresco.refrescar} disabled={refresco.refrescando}
-            className="rounded-md border border-line px-3 py-2 font-mono text-[11px] font-bold text-subtle disabled:opacity-60">
-            {refresco.refrescando ? "Actualizando…" : "↻ Actualizar"}
-          </button>}
-          <button
-            onClick={() => setOrden(orden === "asc" ? "desc" : "asc")}
-            className="rounded-md border border-line px-3 py-2 font-mono text-[11px] font-bold tracking-[0.06em] text-subtle transition hover:border-line-strong hover:text-ink"
-          >
-            {orden === "asc" ? "Del 1 al último ↑" : "Del último al 1 ↓"}
-          </button>
+        <div className="cap-cabecera">
+          <h2>Capítulos <span>{capitulos.length}</span></h2>
+          <div className="cap-acciones">
+            {!refresco.android && (
+              <button type="button" onClick={refresco.refrescar} disabled={refresco.refrescando} className="cap-actualizar"
+                aria-label={refresco.refrescando ? "Actualizando…" : "Actualizar capítulos"}>
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 5v6h-6M20 11a8 8 0 1 0-1.6 6" />
+                </svg>
+                <span>{refresco.refrescando ? "Actualizando…" : "Actualizar"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setOrden(orden === "asc" ? "desc" : "asc")}
+              className="cap-orden"
+              aria-label={orden === "asc" ? "Ordenar del último al primero" : "Ordenar del primero al último"}
+            >
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={orden === "asc" ? "M6 20V4m-4 4 4-4 4 4M13 6h3m-3 6h5m-5 6h8" : "M6 4v16m-4-4 4 4 4-4M13 6h8m-8 6h5m-5 6h3"} />
+              </svg>
+              {orden === "asc" ? "Más antiguos" : "Más recientes"}
+            </button>
           </div>
         </div>
-        <ul className="divide-y divide-line overflow-hidden rounded-[10px] border border-line">
+        <ul className="cap-lista">
           {capitulos.map((c) => (
             <li key={c.id}>
               <div
-                className={`flex items-center gap-3 px-5 py-3.5 transition hover:bg-[var(--surface-raised)] ${estiloCapitulo(
+                className={`cap-fila ${estiloCapitulo(
                   c.id === progreso.ultimoId,
                   capituloLeido(progreso, String(c.id), c.numero)
                 )}`}
@@ -195,18 +203,18 @@ export default function SerieTmoPage(props: {
                     })
                   }
                   href={`/leer-externo/tmo/${c.id}?tipo=${tipo}&id=${id}&slug=${encodeURIComponent(slug)}${paginaCapitulo(progreso, String(c.id)) ? "&" + paginaCapitulo(progreso, String(c.id)) : ""}`}
-                  className="min-w-0 flex-1"
+                  className="cap-enlace"
                 >
-                  <p className="truncate text-sm font-semibold text-ink">
+                  <p className="cap-titulo">
                     Capítulo {c.numero ?? "?"}
                     {c.id === progreso.ultimoId && (
-                      <span className="ml-2 font-mono text-[11px] tracking-[0.1em] text-accent-ink">
+                      <span className="cap-marca">
                         vas por acá
                       </span>
                     )}
                   </p>
                   {(c.grupo || c.fecha) && (
-                    <p className="mt-0.5 truncate font-mono text-[11px] tracking-[0.06em] text-subtle">
+                    <p className="cap-detalle">
                       {[c.grupo, c.fecha?.slice(0, 10)].filter(Boolean).join(" · ")}
                     </p>
                   )}
@@ -221,20 +229,6 @@ export default function SerieTmoPage(props: {
                     return cap.paginas || [];
                   }}
                 />
-
-                <Link
-                  onClick={() =>
-                    anotarHistorial({
-                      ...serieGuardable,
-                      last_chapter_id: String(c.id),
-                      last_chapter_name: String(c.numero ?? c.id),
-                    })
-                  }
-                  href={`/leer-externo/tmo/${c.id}?tipo=${tipo}&id=${id}&slug=${encodeURIComponent(slug)}${paginaCapitulo(progreso, String(c.id)) ? "&" + paginaCapitulo(progreso, String(c.id)) : ""}`}
-                  className="shrink-0 font-mono text-[11px] tracking-[0.1em] text-accent-ink"
-                >
-                  Leer →
-                </Link>
               </div>
             </li>
           ))}

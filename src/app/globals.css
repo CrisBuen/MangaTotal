@@ -158,6 +158,47 @@ textarea {
 .biblioteca-grid[data-vista="lista"] .biblioteca-tarjeta > div:nth-child(2) { min-width: 0; padding-top: 0; }
 .biblioteca-grid[data-titulos="false"] h3 { display: none; }
 
+/* La estrella sigue la portada 2:3 aunque el título cambie de alto. El botón
+   es hermano del enlace para poder marcar sin entrar en la obra. */
+.biblioteca-favorito {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 2/3;
+  display: grid;
+  place-items: end;
+  padding: 2px;
+}
+.biblioteca-favorito button {
+  pointer-events: auto;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: white;
+}
+.biblioteca-favorito button::before, .biblioteca-favorito svg { grid-area: 1/1; }
+.biblioteca-favorito button::before {
+  content: "";
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: #0c0d17df;
+  border: 1px solid #ffffff42;
+  box-shadow: 0 2px 6px #0003;
+}
+.biblioteca-favorito button[aria-pressed="true"] { color: #ffda80; }
+.biblioteca-favorito button[aria-pressed="true"]::before { border-color: #ffda807a; background: #211b18ef; }
+.biblioteca-favorito svg { transition: transform .16s; }
+@media (hover: hover) {
+  .biblioteca-favorito button:hover svg { transform: scale(1.14); }
+}
+.biblioteca-favorito button:active svg { transform: scale(.85); }
+.biblioteca-grid[data-vista="lista"] .biblioteca-obra { display: flex; align-items: center; gap: 6px; }
+.biblioteca-grid[data-vista="lista"] .biblioteca-obra .biblioteca-tarjeta { flex: 1; min-width: 0; }
+.biblioteca-grid[data-vista="lista"] .biblioteca-favorito { position: static; aspect-ratio: auto; }
+
 /* Mantener el espacio de la tarjeta al saltar el pintado fuera de pantalla.
    Nunca aplicar al lector, que mide la altura exacta de cada tira. */
 .mt-android :is(.biblioteca-tarjeta, .od-catalog-card, .od-media-card, .od-episode, .mt-tarjeta) {

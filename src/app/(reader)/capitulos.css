@@ -1,0 +1,135 @@
+/* Las fichas conservan sus propios datos, filtros y acciones por fuente. */
+.cap-cabecera, .cap-cabecera h2, .cap-acciones, .cap-acciones button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cap-cabecera { flex-wrap: wrap; justify-content: space-between; margin-bottom: 12px; }
+.cap-cabecera h2 { font-size: clamp(21px, 2vw, 26px); letter-spacing: -.03em; }
+.cap-cabecera h2 > span {
+  background: var(--surface-raised);
+  color: #cbccda;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+.cap-acciones { gap: 4px; }
+.cap-acciones button {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 12px;
+  justify-content: center;
+  color: var(--muted);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cap-acciones .cap-orden { background: var(--surface); color: var(--accent-fg); }
+.cap-actualizar:disabled { opacity: .65; }
+
+.cap-lista { padding-bottom: 20px; }
+.cap-fila {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 66px;
+  gap: 10px;
+  padding: 8px 18px 8px 14px;
+  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color .15s;
+}
+.cap-lista > li + li { border-top: 1px solid #ffffff0d; }
+.cap-fila::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle, var(--accent-fg) 3px, transparent 4px);
+}
+.cap-leido .cap-titulo, .cap-cuadricula .cap-leido { color: var(--muted); }
+.cap-fila.cap-leido::before {
+  background: #898e9e;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round' fill='none'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12 2.7 2.7L16 9.4'/%3E%3C/svg%3E") center/18px no-repeat;
+}
+.cap-fila.cap-actual, .cap-cuadricula .cap-actual {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px #b79afc40;
+}
+.cap-fila.cap-actual::before {
+  background: var(--accent-fg);
+  clip-path: polygon(17% 5%,83% 5%,83% 95%,50% 74%,17% 95%);
+}
+.cap-fila::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid var(--fg-faint);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.cap-fila.cap-actual::after { border-color: var(--accent-fg); }
+
+/* La fila entera abre el mismo capítulo. Descarga y versiones quedan por encima. */
+.cap-enlace { flex: 1; min-width: 0; padding-block: 4px; }
+.cap-enlace::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.cap-fila > button, .cap-fila > div { position: relative; z-index: 1; }
+.cap-fila > button { min-height: 44px; padding-inline: 6px; letter-spacing: 0; }
+.cap-fila [data-estado] { min-width: 44px; min-height: 44px; border-radius: 12px; }
+.cap-fila [data-estado="inactivo"] { background: transparent; color: var(--muted); border-color: transparent; }
+.cap-fila [data-estado] svg { width: 18px; height: 18px; stroke-width: 1.8; }
+.cap-titulo { font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.cap-marca {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  background: #b699ff20;
+  color: var(--accent-fg);
+  border-radius: 6px;
+  font-size: 11px;
+  vertical-align: 1px;
+}
+.cap-marca::first-letter { text-transform: uppercase; }
+.cap-detalle {
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.cap-detalle span + time::before { content: "·"; margin-inline: 5px; }
+
+@media (min-width: 900px) {
+  .cap-lista-olympus .cap-enlace {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 16px;
+    align-items: center;
+  }
+  .cap-lista-olympus .cap-detalle { font-size: 14px; gap: 12px; margin: 0 16px 0 0; }
+  .cap-detalle time { margin-left: auto; }
+  .cap-detalle span + time::before { content: none; }
+}
+@media (hover: hover) {
+  .cap-fila:not(.cap-actual):hover { background: var(--surface); }
+  .cap-fila .cap-enlace:hover .cap-titulo { color: var(--accent-fg); }
+  .cap-acciones button:hover, .cap-fila [data-estado="inactivo"]:hover { background: var(--surface-raised); color: var(--fg); }
+}
+@media (max-width: 600px) {
+  .cap-actualizar span { display: none; }
+  .cap-acciones button { font-size: 12px; padding-inline: 9px; gap: 6px; }
+  .cap-fila { padding: 7px 13px 7px 9px; gap: 7px; }
+  .cap-fila > button { width: 62px; }
+  .cap-detalle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 379px) {
+  .cap-cabecera h2 > span { display: none; }
+  .cap-acciones { gap: 0; }
+  .cap-fila { gap: 5px; }
+  .cap-fila::after { display: none; }
+}

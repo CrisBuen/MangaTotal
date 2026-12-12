@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FinCapitulo } from "./FinCapitulo";
 import { BotonVolver } from "./BotonVolver";
 import { RuedaPaginas } from "./RuedaPaginas";
 import { CascadeReader } from "./CascadeReader";
@@ -287,8 +288,6 @@ export function Reader({
             key={cascadeKey}
             pages={pages}
             initialPage={cascadeInitialPage}
-            nextChapter={nextChapter}
-            seriesSlug={series.slug}
             onPageVisible={onPageChange}
             progressKey={progressKey}
           />
@@ -297,12 +296,21 @@ export function Reader({
             pages={pages}
             currentPage={currentPage}
             onNavigate={onPageChange}
-            nextChapter={nextChapter}
             prevChapter={prevChapter}
-            seriesSlug={series.slug}
           />
         )}
       </div>
+
+      {(mode === "cascade" || currentPage >= pages.length) && (
+        <FinCapitulo
+          actual={chapter.number}
+          anterior={prevChapter && { href: `/leer/${prevChapter.id}`, numero: prevChapter.number }}
+          siguiente={nextChapter && { href: `/leer/${nextChapter.id}`, numero: nextChapter.number }}
+          volverHref={`/serie/${series.slug}`}
+          rtl={mode === "rtl"}
+          alFinal
+        />
+      )}
 
       {/* botón flotante para salir de pantalla completa */}
       <RuedaPaginas pagina={currentPage} total={pages.length} visible={showBar && !ajustesAbiertos} modo={mode} ir={onPageChange} />

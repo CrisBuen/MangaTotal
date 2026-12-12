@@ -28,5 +28,8 @@ test("volver al 1 no borra el gris histórico hasta el 100", () => {
   assert.equal(modulo.capituloLeido(progreso, "1", 1), true);
   assert.equal(modulo.capituloLeido(progreso, "99", 99), true);
   assert.equal(modulo.capituloLeido(progreso, "101", 101), false);
-  assert.match(modulo.estiloCapitulo(true, true), /bg-.*opacity-55/);
+  assert.equal(modulo.estiloCapitulo(true, true), "cap-actual");
+  assert.equal(modulo.estiloCapitulo(true, false), "cap-actual");
+  assert.equal(modulo.estiloCapitulo(false, true), "cap-leido");
+  assert.equal(modulo.estiloCapitulo(false, false), "");
 });

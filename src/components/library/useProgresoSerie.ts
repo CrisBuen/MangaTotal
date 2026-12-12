@@ -168,5 +168,6 @@ export function useProgresoSerie(source: string, externalId: string): ProgresoSe
 
 /** Clases para pintar un capítulo según si ya se leyó o es el actual. */
 export function estiloCapitulo(esActual: boolean, esLeido: boolean): string {
-  return `${esActual ? "bg-[var(--accent-soft)]" : ""} ${esLeido ? "opacity-55" : ""}`;
+  // La última lectura también cuenta como leída. Su marcador tiene prioridad.
+  return esActual ? "cap-actual" : esLeido ? "cap-leido" : "";
 }

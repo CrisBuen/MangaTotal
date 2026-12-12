@@ -2,6 +2,7 @@
 // PLAYWRIGHT_MODULE permite reutilizar una instalación de Playwright sin agregar dependencias.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const assert = require("node:assert/strict");
+const versiones = require("../mobile/version.json");
 const fs = require("node:fs"), path = require("node:path"), os = require("node:os");
 const base = process.env.QA_URL || "http://localhost:3147";
 const artefactos = fs.mkdtempSync(path.join(os.tmpdir(), "mangatotal-biblioteca-"));
@@ -11,10 +12,11 @@ const variantes = ["web", "windows", "android-local", "android-play"];
   try {
     for (const variante of variantes) {
       const android = variante.startsWith("android");
+      const version = variante === "android-play" ? versiones.playStore : versiones;
       const context = await browser.newContext({ viewport: android ? { width: 412, height: 915 } : { width: 1365, height: 1000 },
         serviceWorkers: "block", hasTouch: android, isMobile: android,
         userAgent: "Mozilla/5.0 " + (android ? "Linux; Android 14 " : "Windows NT 10.0 ") + "AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 " +
-          (android ? "MangaTotalApp/22 MangaTotalChannel/" + (variante === "android-play" ? "play" : "local") : "") });
+          (android ? "MangaTotalApp/" + version.versionCode + " MangaTotalChannel/" + (variante === "android-play" ? "play" : "local") : "") });
       let visitas = 0, usuario = 999901;
       const errores = [];
       const guardadas = Array.from({ length: 12 }, (_, i) => ({
@@ -61,7 +63,11 @@ const variantes = ["web", "windows", "android-local", "android-play"];
       await page.getByRole("button", { name: "Cerrar opciones" }).click();
       assert.equal(await page.locator('.biblioteca-grid[data-vista="lista"]').count() > 0, true);
       const cola = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.includes("biblioteca-cola") && k.endsWith(":lectura")).map(k => JSON.parse(localStorage.getItem(k)))[0]);
-      await page.getByRole("button", { name: "Marcar favorito: Serie 1", exact: true }).click();
+      const estrella = page.getByRole("button", { name: "Marcar favorito: Serie 1", exact: true });
+      const area = await estrella.boundingBox();
+      assert.ok(area.width >= 44 && area.height >= 44);
+      await estrella.click();
+      assert.equal(await page.getByRole("button", { name: "Quitar favorito: Serie 1", exact: true }).getAttribute("aria-pressed"), "true");
       await page.getByRole("tab", { name: "Favoritos", exact: true }).click();
       assert.equal(await page.getByRole("button", { name: "Actualizar todo", exact: true }).count(), 0);
       await page.getByRole("button", { name: "Actualizar favoritos", exact: true }).click();
@@ -78,7 +84,8 @@ const variantes = ["web", "windows", "android-local", "android-play"];
       visitas = 0;
       await page.getByRole("button", { name: /Actualizar todo/ }).click();
       await page.waitForFunction(() => Object.keys(localStorage).some(k => k.endsWith(":lectura") && k.includes("biblioteca-cola") && JSON.parse(localStorage.getItem(k)).hechas.length >= 2));
-      await page.locator('[data-od-id="reading-navigation"]').getByRole("link", { name: "Todos los títulos", exact: true }).click();
+      await page.locator(android ? '[data-od-id="mobile-nav"]' : '[data-od-id="reading-navigation"]')
+        .getByRole("link", { name: android ? "Catálogo" : "Todos los títulos", exact: true }).click();
       await page.waitForURL("**/explorar**");
       await page.waitForFunction(() => Object.keys(localStorage).some(k => k.endsWith(":lectura") && k.includes("biblioteca-cola") && JSON.parse(localStorage.getItem(k)).estado === "terminado"));
       assert.equal((await cola()).hechas.length, 12);

@@ -944,7 +944,7 @@ export default function BibliotecaPage() {
                         data-titulos={opciones.titulos}
                       >
                         {guardadasOrdenadas.map((g) => (
-                          <div key={`${g.source}-${g.external_id}`} className="relative min-w-0 pb-8">
+                          <div key={`${g.source}-${g.external_id}`} className="biblioteca-obra relative min-w-0">
                             <Link
                               href={g.href}
                               className="biblioteca-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ink"

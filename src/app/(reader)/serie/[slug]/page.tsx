@@ -179,8 +179,8 @@ export default async function SeriePage(props: { params: Promise<{ slug: string 
       </section>
 
       <section data-od-id="chapter-list">
-        <div className="mb-5 flex items-end justify-between gap-4">
-          <h2 className="font-display text-[clamp(1.75rem,4vw,2.25rem)] font-bold tracking-[-0.035em] text-ink">Capítulos</h2>
+        <div className="cap-cabecera">
+          <h2>Capítulos <span>{series.chapters.length}</span></h2>
           <div className="flex items-center gap-2">
             <BotonRefrescarFichaPropia slug={slug} />
             <span className="font-mono text-[11px] text-faint">Orden ascendente</span>
@@ -189,7 +189,7 @@ export default async function SeriePage(props: { params: Promise<{ slug: string 
         {series.chapters.length === 0 ? (
           <EmptyState title="Todavía no hay capítulos" description="Esta serie aún no tiene archivos publicados." />
         ) : (
-          <ul className="overflow-hidden rounded-[10px] border border-line bg-panel">
+          <ul className="cap-lista">
             {series.chapters.map((c) => {
               const pagina = c.readChapters[0]?.pageNumber ?? c.progress[0]?.lastPageNumber;
               const esActual = bookmark?.chapterId === c.id;
@@ -199,14 +199,17 @@ export default async function SeriePage(props: { params: Promise<{ slug: string 
                 <li key={c.id}>
                   <Link
                     href={`/leer/${c.id}${pagina ? `?page=${pagina}` : ""}`}
-                    className={`flex min-h-14 items-center gap-3 border-t border-line px-4 py-3 transition-colors first:border-t-0 hover:bg-[var(--surface-raised)] ${leido ? "opacity-55" : ""} ${esActual ? "bg-[var(--accent-soft)]" : ""}`}
+                    className={`cap-fila ${esActual ? "cap-actual" : leido ? "cap-leido" : ""}`}
                     data-od-id={`chapter-${c.id}`}
                   >
-                    <span className="font-display text-base font-semibold text-ink">Capítulo {c.number}</span>
-                    {esActual && <span className="font-mono text-[11px] text-accent-ink">vas por acá</span>}
-                    {c.title && <span className="truncate text-sm text-subtle">{c.title}</span>}
-                    <span className="ml-auto shrink-0 font-mono text-[13px] text-faint">
-                      {c.pageCount} págs.
+                    <span className="min-w-0 flex-1">
+                      <span className="cap-titulo">
+                        Capítulo {c.number}
+                        {esActual && <span className="cap-marca">vas por acá</span>}
+                      </span>
+                      <span className="cap-detalle">
+                        {c.title && `${c.title} · `}{c.pageCount} págs.
+                      </span>
                     </span>
                     {pagina != null && (
                       <span

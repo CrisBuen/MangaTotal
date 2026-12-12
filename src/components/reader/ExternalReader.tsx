@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BotonVolver } from "./BotonVolver";
 import { RuedaPaginas } from "./RuedaPaginas";
 import { CascadeReader } from "./CascadeReader";
-import { EnlaceCapitulo } from "./EnlaceCapitulo";
+import { FinCapitulo } from "./FinCapitulo";
 import { FullscreenToggle } from "./FullscreenToggle";
 import { AjustesLectura, BotonAjustes } from "./AjustesLectura";
 import {
@@ -264,9 +264,6 @@ export function ExternalReader({
             key={cascadeKey}
             pages={pages}
             initialPage={cascadeInitialPage}
-            nextChapter={null}
-            seriesSlug=""
-            seriesHref={backHref}
             onPageVisible={onPageChange}
             progressKey={progressKey}
           />
@@ -275,39 +272,20 @@ export function ExternalReader({
             pages={pages}
             currentPage={currentPage}
             onNavigate={onPageChange}
-            nextChapter={null}
             prevChapter={null}
-            seriesSlug=""
-            seriesHref={backHref}
           />
         )}
       </div>
 
       {/* navegación entre capítulos: siempre a una versión legible */}
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 px-4 pb-12 pt-2">
-        {prevChapter && (
-          <EnlaceCapitulo
-            href={`/leer-externo/${prevChapter.id}`}
-            className="rounded-md border border-line bg-panel px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.1em] text-ink transition hover:border-line-strong"
-          >
-            ← Capítulo {prevChapter.number ?? "anterior"}
-          </EnlaceCapitulo>
-        )}
-        <BotonVolver
-          href={backHref}
-          className="rounded-md border border-line px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.1em] text-subtle transition hover:border-line-strong hover:text-ink"
-        >
-          Ver capítulos
-        </BotonVolver>
-        {nextChapter && (
-          <EnlaceCapitulo
-            href={`/leer-externo/${nextChapter.id}`}
-            className="rounded-md border border-accent bg-accent px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.1em] text-[var(--on-accent)] transition hover:opacity-90"
-          >
-            Capítulo {nextChapter.number ?? "siguiente"} →
-          </EnlaceCapitulo>
-        )}
-      </div>
+      <FinCapitulo
+        actual={chapter.number}
+        anterior={prevChapter && { href: `/leer-externo/${prevChapter.id}`, numero: prevChapter.number }}
+        siguiente={nextChapter && { href: `/leer-externo/${nextChapter.id}`, numero: nextChapter.number }}
+        volverHref={backHref}
+        rtl={mode === "rtl"}
+        alFinal={mode === "cascade" || currentPage >= pages.length}
+      />
 
       <RuedaPaginas pagina={currentPage} total={pages.length} visible={showBar && !ajustesAbiertos} modo={mode} ir={onPageChange} />
       <BotonAjustes onClick={() => setAjustesAbiertos(true)} visible={showBar} />

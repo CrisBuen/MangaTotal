@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { ExperienceShell } from "@/components/experience/ExperienceShell";
 import { getSessionUser } from "@/lib/auth";
 import { animePublicoPermitido } from "@/lib/animeAcceso";
+import "./capitulos.css";
 
 export default async function ReaderLayout({ children }: { children: React.ReactNode }) {
   // La biblioteca sigue siendo pública; la sesión solo modifica las acciones disponibles.

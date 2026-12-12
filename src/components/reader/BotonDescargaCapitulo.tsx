@@ -92,6 +92,7 @@ export function BotonDescargaCapitulo({
     <div className="relative inline-flex items-center">
       <button
         type="button"
+        data-estado={estado}
         onClick={iniciarDescarga}
         disabled={estado === "descargando"}
         title={

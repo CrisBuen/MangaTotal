@@ -1,6 +1,6 @@
 "use client";
 
-import { EnlaceCapitulo } from "./EnlaceCapitulo";
+import { FinCapitulo } from "./FinCapitulo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotonVolver } from "./BotonVolver";
 import { RuedaPaginas } from "./RuedaPaginas";
@@ -277,9 +277,6 @@ export function OlympusReader({
             key={cascadeKey}
             pages={pages}
             initialPage={cascadeInitialPage}
-            nextChapter={null}
-            seriesSlug=""
-            seriesHref={volverHref}
             onPageVisible={onPageChange}
             progressKey={progressKey}
           />
@@ -288,46 +285,25 @@ export function OlympusReader({
             pages={pages}
             currentPage={currentPage}
             onNavigate={onPageChange}
-            nextChapter={null}
             prevChapter={null}
-            seriesSlug=""
-            seriesHref={volverHref}
           />
         )}
       </div>
 
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 px-4 pb-12 pt-2">
-        {prevChapter && (
-          <EnlaceCapitulo
-            href={capituloHref(prevChapter.id, prevChapter.name)}
-            className="rounded-md border border-line bg-panel px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.1em] text-ink transition hover:border-line-strong"
-          >
-            ← Capítulo {prevChapter.name}
-          </EnlaceCapitulo>
-        )}
-        <BotonVolver
-          href={volverHref}
-          className="rounded-md border border-line px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.1em] text-subtle transition hover:border-line-strong hover:text-ink"
-        >
-          Ver capítulos
-        </BotonVolver>
-        {nextChapter && (
-          <EnlaceCapitulo
-            href={capituloHref(nextChapter.id, nextChapter.name)}
-            className="rounded-md border border-accent bg-accent px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.1em] text-[var(--on-accent)] transition hover:opacity-90"
-          >
-            Capítulo {nextChapter.name} →
-          </EnlaceCapitulo>
-        )}
-      </div>
-
-      <p className="px-4 pb-16 text-center font-mono text-[11px] tracking-[0.06em] text-subtle">
+      <FinCapitulo
+        actual={chapter.name}
+        anterior={prevChapter && { href: capituloHref(prevChapter.id, prevChapter.name), numero: prevChapter.name }}
+        siguiente={nextChapter && { href: capituloHref(nextChapter.id, nextChapter.name), numero: nextChapter.name }}
+        volverHref={volverHref}
+        rtl={mode === "rtl"}
+        alFinal={mode === "cascade" || currentPage >= pages.length}
+      >
         Traducido por{" "}
         <a href={chapter.urlOriginal} target="_blank" rel="noopener noreferrer" className="text-accent-ink hover:underline">
           {grupo}
         </a>
         , publicado con su permiso
-      </p>
+      </FinCapitulo>
     </div>
   );
 }

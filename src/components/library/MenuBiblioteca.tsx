@@ -25,8 +25,17 @@ export function grillaBiblioteca(o: OpcionesBiblioteca) {
   return `biblioteca-grid grid gap-x-4 gap-y-8 ${o.vista === "lista" ? "grid-cols-1 md:grid-cols-2" : o.vista === "compacta" ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8" : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"}`;
 }
 export function FavoritoBiblioteca({ activo, titulo, onClick }: { activo: boolean; titulo: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-label={`${activo ? "Quitar" : "Marcar"} favorito: ${titulo}`} aria-pressed={activo}
-    className="absolute bottom-1 right-1 z-10 grid h-9 w-9 place-items-center rounded-full border border-line bg-panel text-accent-ink">{activo ? "★" : "☆"}</button>;
+  const etiqueta = `${activo ? "Quitar" : "Marcar"} favorito: ${titulo}`;
+  return (
+    <div className="biblioteca-favorito">
+      <button type="button" onClick={onClick} aria-label={etiqueta} title={etiqueta} aria-pressed={activo}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"
+          fill={activo ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round">
+          <path d="M11.1 3.3a1 1 0 0 1 1.8 0l2.5 5.1 5.6.82a1 1 0 0 1 .56 1.7l-4.06 3.96.96 5.58a1 1 0 0 1-1.45 1.06L12 18.88l-5.01 2.64a1 1 0 0 1-1.45-1.06l.96-5.58-4.06-3.96A1 1 0 0 1 3 9.22l5.6-.82z" />
+        </svg>
+      </button>
+    </div>
+  );
 }
 export function MenuBiblioteca({ opciones, cambiar, anime = false }: { opciones: OpcionesBiblioteca; cambiar: (o: OpcionesBiblioteca) => void; anime?: boolean }) {
   const dialogo = useRef<HTMLDialogElement>(null);
