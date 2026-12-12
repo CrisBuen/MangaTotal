@@ -57,19 +57,6 @@ function HeroArtwork({ item, active }: { item: HeroItem; active: boolean }) {
 
   return (
     <>
-      {/* Fondo ambiental teatral para móvil y desktop */}
-      {((item.poster && posterCover) || (!item.poster && banner)) && (
-        <div className="od-ambient-backdrop" aria-hidden="true">
-          <PortadaMovil
-            src={item.poster && posterCover ? posterCover : banner!}
-            alt=""
-            className="od-ambient-img"
-            decoding="async"
-            referrerPolicy="no-referrer"
-          />
-        </div>
-      )}
-
       {/* En móvil para anime: la portada vertical (2:3) llena el héroe sin recortar personajes estilo Crunchyroll */}
       {item.poster && posterCover && (
         <PortadaMovil
@@ -184,7 +171,7 @@ export function HeroCarousel({ items, heading = "h1" }: { items: HeroItem[]; hea
             <div className="od-hero-actions">
               {item.href.startsWith("https://") ? (
                 <a className="od-primary od-hero-primary" href={item.href} target="_blank" rel="noopener noreferrer">
-                  <span className="od-btn-play" aria-hidden="true">▶</span> {item.action ?? "Ver ahora"} ↗
+                  {item.action ?? "Ver ahora"} <span aria-hidden="true">↗</span>
                 </a>
               ) : (
                 <Link className="od-primary od-hero-primary" href={item.href} prefetch={false}>

@@ -399,7 +399,7 @@ export function AnimeDiscover({ source }: { source: Source }) {
         action: "Ver serie",
         extra: matchingRecent ? (
           <button className="od-outline" onClick={() => setSelected(matchingRecent)}>
-            ⓘ Episodios y detalles
+            Episodios
           </button>
         ) : (
           <Link className="od-outline" href={targetHref} prefetch={false}>
@@ -438,11 +438,11 @@ export function AnimeDiscover({ source }: { source: Source }) {
           poster: true,
           artworkTitle: item.title,
           backdrop: backdrop(source, item.cover_url),
-          badges: [source === "mundodonghua" ? "DONGHUA DESTACADO" : "RECIÉN SALIDO", item.type?.toUpperCase() ?? "SERIE"],
+          badges: [source === "mundodonghua" ? "DONGHUA DESTACADO" : "RECIÉN SALIDO"],
           meta: [title, item.type, item.status].filter(Boolean).join(" · "),
           href: `/explorar/${source}/${item.slug}`,
           action: "Ver serie",
-          extra: <button className="od-outline" onClick={() => setSelected(item)}>ⓘ Episodios y detalles</button>,
+          extra: <button className="od-outline" onClick={() => setSelected(item)}>Episodios</button>,
         }))
       : null);
   return <div className="od-discover" data-od-id="anime-discover">
@@ -471,8 +471,12 @@ export function AnimeDiscover({ source }: { source: Source }) {
           router.push(destino);
         }}
       >
-        <input name="q" value={search} onChange={event => setSearch(event.target.value)} placeholder={`Buscar todas las series de ${title}…`} aria-label={`Buscar todas las series de ${title}`} type="search" />
-        <button className="od-outline" type="submit">Buscar →</button>
+        <input name="q" value={search} onChange={event => setSearch(event.target.value)} placeholder={`Buscar en ${title}…`} aria-label={`Buscar todas las series de ${title}`} type="search" />
+        <button type="submit" aria-label="Buscar">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+          </svg>
+        </button>
       </form>
       {error && <div className="od-message" role="alert"><p>{error}</p><button onClick={() => setAttempt(value => value + 1)}>Reintentar {title}</button></div>}
       {accountError && <div className="od-message">No se pudo consultar tu lista: {accountError} <button onClick={() => setAccountVersion(value => value + 1)}>Reintentar lista</button></div>}

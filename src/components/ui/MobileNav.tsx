@@ -22,27 +22,27 @@ const LECTURA_ITEMS = [
     href: "/lectura",
     label: "Inicio",
     exact: true,
-    icon: "M12 3 2 12h3v8h6v-5h2v5h6v-8h3z",
+    icon: "M3 10.5 12 3l9 7.5V21h-6.5v-7h-5v7H3Z",
   },
   {
     href: "/lectura/descubrir",
     label: "Descubrir",
-    icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm2.5 5.5l-2 5.5-5.5 2 2-5.5 5.5-2z",
+    icon: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16 8l-2.3 5.7L8 16l2.3-5.7Z",
   },
   {
     href: "/biblioteca?f=normal",
     label: "Biblioteca",
-    icon: "M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z",
+    icon: "M5 3h14v18l-7-4.5L5 21Z",
   },
   {
     href: "/explorar",
     label: "Catálogo",
-    icon: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
+    icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   },
   {
     href: "/mas",
     label: "Más",
-    icon: "M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z",
+    icon: "M4 6h16M4 12h16M4 18h16",
   },
 ];
 
@@ -51,27 +51,27 @@ const ANIME_ITEMS = [
     href: "/explorar?seccion=animada",
     label: "Descubrir",
     exact: true,
-    icon: "M12 3 2 12h3v8h6v-5h2v5h6v-8h3z",
+    icon: "M3 10.5 12 3l9 7.5V21h-6.5v-7h-5v7H3Z",
   },
   {
     href: "/explorar?seccion=animada&vista=catalogo",
     label: "Catálogo",
-    icon: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
+    icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   },
   {
     href: "/explorar?seccion=animada&vista=milista",
     label: "Mi lista",
-    icon: "M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z",
+    icon: "M5 3h14v18l-7-4.5L5 21Z",
   },
   {
     href: "/explorar?seccion=animada&vista=catalogo&status=emision",
     label: "En emisión",
-    icon: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z",
+    icon: "M9 7 16 12 9 17ZM5 4a12 12 0 0 0 0 16M19 4a12 12 0 0 1 0 16",
   },
   {
     href: "/mas",
     label: "Más",
-    icon: "M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z",
+    icon: "M4 6h16M4 12h16M4 18h16",
   },
 ];
 
@@ -181,7 +181,7 @@ export function MobileNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-[rgba(255,255,255,0.08)] bg-[#090b10]/95 backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-panel md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       aria-label="Navegación principal"
       data-od-id="mobile-nav"
@@ -237,15 +237,12 @@ export function MobileNav() {
                   active ? "text-[var(--accent-fg)] font-bold" : "text-[#8a92a6] hover:text-[#e0e4ef]"
                 }`}
               >
-                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" stroke="currentColor" strokeWidth={active ? 2 : 1.7} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d={item.icon} />
                 </svg>
                 <span className="text-[10.5px] tracking-tight">
                   {item.label}
                 </span>
-                {active && (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--accent-fg)]" aria-hidden="true" />
-                )}
               </Link>
             </li>
           );

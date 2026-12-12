@@ -108,13 +108,13 @@ export function TopSemanal() {
   }, [intento]);
 
   return <section className="od-fullbleed" data-od-id="home-top-semanal">
-    <MediaRail title="Top semanal · de todas las fuentes" href="/explorar">
+    <MediaRail title="Top semanal" href="/explorar">
       {series === null
         ? Array.from({ length: 8 }, (_, i) => <div key={i} className="od-card-skeleton" aria-hidden="true" />)
         : series.map((serie, i) => <Link key={serie.fuente + serie.href} href={serie.href} prefetch={false} className="od-media-card">
           <div className="od-thumb">
             {serie.portada && <PortadaMovil src={serie.portada} alt={serie.titulo} loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
-            <span className="od-card-source">{i + 1}</span>
+            <span className="od-rank">{i + 1}</span>
           </div>
           <h3>{serie.titulo}</h3><p>{serie.fuenteNombre}{serie.nota && ` · ${serie.nota}`}</p>
         </Link>)}

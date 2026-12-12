@@ -490,15 +490,14 @@ export default function BibliotecaPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8" data-od-id="library-page">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
+      <div className="od-library-title flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="od-eyebrow">Tu colección personal</span>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-4xl">Mi biblioteca</h1>
           <p className="mt-1 text-sm text-subtle">
             {filter === "historial"
               ? `${historialVisibles.length + externasEmpezadas.length} series con registro de lectura`
               : guardadas.length > 0
-                ? `${guardadas.length} series guardadas en tu colección`
+                ? guardadas.length === 1 ? "1 serie guardada" : `${guardadas.length} series guardadas`
                 : "Tus mangas, manhwas y favoritos en un solo lugar"}
           </p>
         </div>
@@ -521,11 +520,11 @@ export default function BibliotecaPage() {
             >
               <path d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
             </svg>
-            {revisando
+            <span className={revisando ? "" : "sr-only sm:not-sr-only"}>{revisando
               ? `Revisando ${avance.hechas}/${avance.total}`
               : filter === "favoritos"
                 ? "Actualizar favoritos"
-                : "Actualizar todo"}
+                : "Actualizar todo"}</span>
           </button>
         )}
       </div>
@@ -787,7 +786,6 @@ export default function BibliotecaPage() {
                 <section data-od-id="continue-reading" className="mb-6">
                       <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
                         <div>
-                          <span className="od-eyebrow">Progreso</span>
                           <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
                             Continuar leyendo{filter === "adult" ? " (+18)" : ""}
                           </h2>

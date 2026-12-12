@@ -86,7 +86,12 @@ export function AppHeader({
 
         <div className="ml-auto flex min-h-9 sm:min-h-11 items-center gap-1 sm:gap-1.5" data-od-id="account-actions">
           {mode !== "admin" && experience.animeEnabled && (
-            <Link href="/?elegir=1" className="od-switch-world" aria-label="Cambiar entre lectura y anime">⇄ <span>Cambiar sección</span></Link>
+            <Link href="/?elegir=1" className="od-switch-world" aria-label="Cambiar entre lectura y anime">
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 7h17l-4-4M21 17H4l4 4" />
+              </svg>
+              <span>Cambiar sección</span>
+            </Link>
           )}
           {mode !== "admin" && (
             <Link
@@ -171,8 +176,7 @@ export function AppHeader({
                 className={buttonStyles({ variant: "ghost", size: "sm" })}
                 data-od-id="login-link"
               >
-                <span className="hidden sm:inline">Entrar</span>
-                <span className="sm:hidden">Login</span>
+                Entrar
               </Link>
               <Link
                 href="/registro"

@@ -1676,8 +1676,8 @@ export default function ExplorarPage() {
     return (
       <div className="od-explore space-y-6">
         <h1 className="sr-only">Explorar anime</h1>
-        <div className="od-explore-switcher">
-        <span className="od-eyebrow">Anime · Descubrí tu próxima historia</span>
+        <div className="od-explore-switcher od-anime-switcher">
+        <span className="od-eyebrow hidden md:inline">Anime</span>
 
         <div className="od-source-switcher">
           <div className="flex flex-wrap items-center gap-2">

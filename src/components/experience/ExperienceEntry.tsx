@@ -53,11 +53,8 @@ export function ExperienceEntry() {
         </button>
         <LogoutButton label="Cerrar sesión" />
       </> : <>
-        <p className="od-eyebrow">{user ? `Bienvenido, ${user.nickname}` : "Tus historias, a tu manera"}</p>
-        <h1 tabIndex={-1} ref={title}>¿Qué te apetece hoy?</h1>
-        <p className="od-entry-description">
-          {animeEnabled ? "Dos mundos. Una misma colección." : "Tu biblioteca y fuentes de lectura en un solo lugar."}
-        </p>
+        {user && <p className="od-eyebrow">Hola, {user.nickname}</p>}
+        <h1 tabIndex={-1} ref={title}>{animeEnabled ? "¿Qué te apetece hoy?" : "¿Qué querés leer hoy?"}</h1>
         <div className="od-worlds">
           <button className="od-world reading" onClick={() => enter("lectura", "/lectura")} disabled={entering}>
             <span className="od-world-art" aria-hidden="true">
@@ -66,16 +63,12 @@ export function ExperienceEntry() {
                 alt=""
                 width={480}
                 height={320}
+                sizes="(max-width: 600px) 94vw, 480px"
                 priority
                 className="od-world-img"
               />
             </span>
-            <span className="od-eyebrow">Manga · Manhwa · Manhua</span>
-            <h2>Lectura</h2>
-            <p>Explorá las fuentes, abrí un capítulo y seguí tu historia.</p>
-            <span className="od-world-action">
-              Entrar a lectura <span aria-hidden="true">→</span>
-            </span>
+            <WorldLabel title="Lectura" detail="Manga, manhwa y manhua" />
           </button>
           {animeEnabled && (
             <button
@@ -89,23 +82,28 @@ export function ExperienceEntry() {
                   alt=""
                   width={480}
                   height={320}
+                  sizes="(max-width: 600px) 94vw, 480px"
                   priority
                   className="od-world-img"
                 />
               </span>
-              <span className="od-eyebrow">Series · Episodios · Mi lista</span>
-              <h2>Anime</h2>
-              <p>Descubrí series y volvé al episodio donde te quedaste.</p>
-              <span className="od-world-action">
-                Entrar a anime <span aria-hidden="true">→</span>
-              </span>
+              <WorldLabel title="Anime" detail="Series, películas y donghua" />
             </button>
           )}
         </div>
-        {!user ? <p className="od-entry-note">Explorá como invitado. Para guardar y sincronizar, <Link href="/login">iniciá sesión</Link> o <Link href="/registro">creá tu cuenta</Link>.</p> : <div className="od-entry-account"><button onClick={() => setSelected(false)}>← Volver a mi cuenta</button><LogoutButton label="Cerrar sesión" /></div>}
+        {!user ? <p className="od-entry-note"><Link href="/login">Iniciá sesión</Link> o <Link href="/registro">creá una cuenta</Link> para guardar tu progreso.</p> : <div className="od-entry-account"><button onClick={() => setSelected(false)}>← Volver a mi cuenta</button><LogoutButton label="Cerrar sesión" /></div>}
       </>}
       {entering && <p className="od-entry-loading" role="status">Preparando tu experiencia…</p>}
     </section>
     <nav className="od-entry-links" aria-label="Información"><Link href="/mas">Más sobre MangaTotal</Link><Link href="/privacidad">Privacidad</Link></nav>
   </div>;
+}
+
+function WorldLabel({ title, detail }: { title: string; detail: string }) {
+  return <span className="od-world-label">
+    <span><strong>{title}</strong><span>{detail}</span></span>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 12h16m-7-7 7 7-7 7" />
+    </svg>
+  </span>;
 }
