@@ -1,8 +1,9 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { VolverFuente } from "@/components/library/VolverFuente";
-import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AvisoFuente } from "@/components/fuentes/AvisoFuente";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
@@ -94,8 +95,7 @@ export default function SerieIkigaiPage(props: { params: Promise<{ slug: string 
         <div className="w-full shrink-0 sm:w-48">
           <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
             {ficha.cover_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <ImagenFuente
+              <PortadaMovil nativa
                 src={ficha.cover_url}
                 alt={ficha.title}
                 className="h-full w-full object-cover"

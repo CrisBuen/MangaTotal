@@ -5,6 +5,8 @@ import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
 import { EnlaceCapitulo } from "./EnlaceCapitulo";
 import { useCallback, useEffect } from "react";
 import { retryThroughProxy } from "./pageImage";
+import { isAndroidApp } from "@/lib/appVersion";
+import { usePrecargaDirecta } from "./usePrecargaMovil";
 import { cargarImagenNativa, debeUsarPuenteNativo, esImagenIkigai } from "@/lib/imagenFuenteNativa";
 import type { ChapterLink, ReaderPage } from "./types";
 
@@ -58,8 +60,10 @@ export function RtlReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [goNext, goPrev]);
 
+  usePrecargaDirecta(pages, currentPage);
   // precarga la página siguiente y subsiguiente (transición instantánea)
   useEffect(() => {
+    if (isAndroidApp()) return;
     for (let i = currentPage; i < Math.min(currentPage + 2, total); i++) {
       const nextUrl = pages[i].url;
       if (esImagenIkigai(nextUrl) || debeUsarPuenteNativo(nextUrl)) {

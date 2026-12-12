@@ -1,5 +1,8 @@
 "use client";
 
+import { useFichaMovil } from "@/components/anime/useFichaMovil";
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import { usePathname, useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EpisodeWatchLink } from "@/components/anime/EpisodeWatchLink";
@@ -63,7 +66,10 @@ export default function FichaMundodonghuaPage(props: { params: Promise<{ slug: s
     } catch {}
   }, []);
 
+  const solicitudFicha = useRef(0);
+  const pedirFicha = useFichaMovil();
   const load = useCallback(async () => {
+    const solicitud = ++solicitudFicha.current;
     setError(null);
     setCargandoEpisodios(true);
     if (slugCargadoRef.current !== slug) {
@@ -72,21 +78,19 @@ export default function FichaMundodonghuaPage(props: { params: Promise<{ slug: s
       externalIdRef.current = null;
     }
     try {
-      const res = await fetch(`/api/anime/mundodonghua/${encodeURIComponent(slug)}?page=${page}`, {
-        cache: "no-store",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error ?? "No se pudo cargar el donghua");
+      const data = await pedirFicha<FichaMundodonghua>(`/api/anime/mundodonghua/${encodeURIComponent(slug)}?page=${page}`);
+      if (solicitud !== solicitudFicha.current) return;
       slugCargadoRef.current = slug;
       setFicha(data);
       externalIdRef.current = data.slug;
       await cargarProgreso(data.slug);
     } catch (err) {
+      if (solicitud !== solicitudFicha.current || (err instanceof Error && err.name === "AbortError")) return;
       setError(err instanceof Error ? err.message : "No se pudo cargar el donghua");
     } finally {
-      setCargandoEpisodios(false);
+      if (solicitud === solicitudFicha.current) setCargandoEpisodios(false);
     }
-  }, [page, slug, cargarProgreso]);
+  }, [page, slug, cargarProgreso, pedirFicha]);
 
   useEffect(() => void load(), [load]);
 
@@ -166,8 +170,7 @@ export default function FichaMundodonghuaPage(props: { params: Promise<{ slug: s
         <div className="w-full shrink-0 sm:w-52">
           <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
             {ficha.cover_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <PortadaMovil
                 src={ficha.cover_url}
                 alt={ficha.title}
                 className="h-full w-full object-cover"
@@ -267,8 +270,7 @@ export default function FichaMundodonghuaPage(props: { params: Promise<{ slug: s
                 >
                   <div className="relative aspect-video bg-[var(--surface-raised)]">
                     {episode.image_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <PortadaMovil
                         src={episode.image_url}
                         alt=""
                         className={`h-full w-full object-cover transition ${

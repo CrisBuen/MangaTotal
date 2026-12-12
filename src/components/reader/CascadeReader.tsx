@@ -10,6 +10,8 @@ import {
   registrarFlusherProgreso,
 } from "@/lib/navegacionEstado";
 import { retryThroughProxy } from "./pageImage";
+import { isAndroidApp } from "@/lib/appVersion";
+import { usePrecargaDirecta } from "./usePrecargaMovil";
 import type { ChapterLink, ReaderPage } from "./types";
 
 /** Cuánto insistir con el salto a la página guardada antes de rendirse. */
@@ -60,6 +62,30 @@ export function CascadeReader({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const paginasActuales = useRef(pages);
+  paginasActuales.current = pages;
+  const [visible, setVisible] = useState(initialPage);
+  const margen = usePrecargaDirecta(pages, visible);
+  const movil = margen !== null && typeof IntersectionObserver !== "undefined";
+  const [enPantalla, setEnPantalla] = useState<Set<number>>(() => new Set());
+  useEffect(() => {
+    if (!movil || typeof IntersectionObserver === "undefined") return;
+    // Varias tiras cortas pueden caber en la misma pantalla. Conservarlas
+    // visibles incluso cuando superan la ventana de precarga por páginas.
+    const visor = new IntersectionObserver(entradas => {
+      setEnPantalla(prev => {
+        const nuevas = new Set(prev);
+        for (const entrada of entradas) {
+          const n = Number((entrada.target as HTMLElement).dataset.page);
+          if (entrada.isIntersecting) nuevas.add(n);
+          else nuevas.delete(n);
+        }
+        return nuevas;
+      });
+    }, { rootMargin: "200px" });
+    pageRefs.current.forEach(el => visor.observe(el));
+    return () => visor.disconnect();
+  }, [movil, pages.length]);
 
   // medida real de cada página, en cuanto su imagen la revela
   const [medidas, setMedidas] = useState<Record<number, string>>({});
@@ -187,12 +213,35 @@ export function CascadeReader({
       const corte = window.innerHeight * 0.35;
       let actual = 0;
       let rectActual: DOMRect | null = null;
-      for (const [n, el] of pageRefs.current) {
-        const r = el.getBoundingClientRect();
-        if (r.height < 40) continue; // todavía sin cargar: no cuenta
-        if (r.top <= corte && n >= actual) {
+      if (isAndroidApp()) {
+        // El orden visual permite buscar la última página antes del corte
+        // sin medir cientos de rectángulos en cada cuadro del desplazamiento.
+        let inicio = 0;
+        const orden = paginasActuales.current;
+        let fin = orden.length - 1;
+        while (inicio <= fin) {
+          const medio = Math.floor((inicio + fin) / 2);
+          const el = pageRefs.current.get(orden[medio].pageNumber);
+          if (!el) return null;
+          if (el.getBoundingClientRect().top <= corte) inicio = medio + 1;
+          else fin = medio - 1;
+        }
+        for (let i = fin; i >= 0; i--) {
+          const n = orden[i].pageNumber;
+          const r = pageRefs.current.get(n)?.getBoundingClientRect();
+          if (!r || r.height < 40) continue;
           actual = n;
           rectActual = r;
+          break;
+        }
+      } else {
+        for (const [n, el] of pageRefs.current) {
+          const r = el.getBoundingClientRect();
+          if (r.height < 40) continue;
+          if (r.top <= corte && n >= actual) {
+            actual = n;
+            rectActual = r;
+          }
         }
       }
       if (actual <= 0 || !rectActual) return null;
@@ -216,6 +265,7 @@ export function CascadeReader({
       if (restaurando.current) return;
       const medido = medirPosicion();
       if (!medido) return;
+      if (isAndroidApp()) setVisible(medido.page);
       onPageVisibleRef.current(medido.page);
 
       if (progressKey && (desdeScrollReal || haScrolleado || window.scrollY > 10)) {
@@ -285,14 +335,14 @@ export function CascadeReader({
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <ImagenFuente
+          {(!movil || enPantalla.has(p.pageNumber) || Math.abs(p.pageNumber - visible) <= 1) && <ImagenFuente
             src={p.url}
             alt={`Página ${p.pageNumber}`}
             className="block h-auto w-full select-none"
             // la página actual y la siguiente inmediata se cargan con prioridad;
             // el resto en lazy para no saturar el ancho de banda en señal móvil débil (H+/3G)
-            loading={i + 1 === initialPage || i === initialPage ? "eager" : "lazy"}
-            fetchPriority={i + 1 === initialPage ? "high" : i === initialPage ? "auto" : "low"}
+            loading={i + 1 === visible || (i === visible && margen !== 0) ? "eager" : "lazy"}
+            fetchPriority={p.pageNumber === visible ? "high" : p.pageNumber === visible + 1 ? "auto" : "low"}
             decoding="async"
             draggable={false}
             referrerPolicy="no-referrer"
@@ -308,7 +358,7 @@ export function CascadeReader({
               irAlObjetivo();
             }}
             onError={(e) => retryThroughProxy(e.currentTarget)}
-          />
+          />}
         </div>
       ))}
 

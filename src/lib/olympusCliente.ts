@@ -409,11 +409,12 @@ async function serieNativaDirecta(slug: string, tipo?: string): Promise<{
 }
 
 /** Consulta de páginas de un capítulo mediante el puente nativo. */
-async function capituloNativoDirecto(
+export async function capituloNativoDirecto(
   id: number,
   slug: string,
   tipo: string = "comic",
-  nombreCapitulo?: string
+  nombreCapitulo?: string,
+  precarga = false
 ): Promise<CapituloDataOlympus> {
   const slugLimpio = slug.replace(/^(comic|novel)-/, "").trim();
   let slugVigente = slugLimpio;
@@ -443,6 +444,13 @@ async function capituloNativoDirecto(
     }
     return null;
   };
+
+  // Al anticipar nunca descargar índices completos ni intentar resolver alias.
+  if (precarga) {
+    const cap = slugLimpio && nombreCapitulo && await pedirPorNombre(slugLimpio, nombreCapitulo);
+    if (!cap || cap.id !== id || !cap.pages.length) throw new Error("Capítulo no disponible para precarga");
+    return cap;
+  }
 
   // 1. Si tenemos el nombre del capítulo directamente (pasado por parámetro o enlace)
   if (slugLimpio && nombreCapitulo?.trim()) {

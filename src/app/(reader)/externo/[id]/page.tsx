@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { VolverFuente } from "@/components/library/VolverFuente";
@@ -162,8 +164,7 @@ export default function ExternalSeriePage(props: { params: Promise<{ id: string 
         <div className="w-44 shrink-0 overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] sm:w-52">
           <div className="aspect-[2/3]">
             {series.cover_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <PortadaMovil
                 src={series.cover_url}
                 alt={series.title}
                 className="h-full w-full object-cover"

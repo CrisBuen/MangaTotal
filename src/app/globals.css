@@ -157,3 +157,16 @@ textarea {
 .biblioteca-grid[data-vista="lista"] .biblioteca-tarjeta > div:first-child { width: 76px; flex: 0 0 76px; }
 .biblioteca-grid[data-vista="lista"] .biblioteca-tarjeta > div:nth-child(2) { min-width: 0; padding-top: 0; }
 .biblioteca-grid[data-titulos="false"] h3 { display: none; }
+
+/* Mantener el espacio de la tarjeta al saltar el pintado fuera de pantalla.
+   Nunca aplicar al lector, que mide la altura exacta de cada tira. */
+.mt-android :is(.biblioteca-tarjeta, .od-catalog-card, .od-media-card, .od-episode, .mt-tarjeta) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 285px;
+}
+.mt-android .biblioteca-grid[data-vista="lista"] .biblioteca-tarjeta {
+  contain-intrinsic-block-size: auto 114px;
+}
+.mt-android .od-episode {
+  contain-intrinsic-block-size: auto 64px;
+}

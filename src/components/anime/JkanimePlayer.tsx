@@ -1,6 +1,8 @@
 "use client";
 
 import Hls from "hls.js";
+import { isAndroidApp } from "@/lib/appVersion";
+import { esConexionLenta } from "@/lib/androidCache";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FuenteAnimeExterna } from "@/lib/animeExternos";
@@ -208,6 +210,7 @@ export function ReproductorAnimeExterno({
   const lastSavedRef = useRef(0);
   const progresoListoRef = useRef(false);
   const cargaRef = useRef(0);
+  const descargaRef = useRef<AbortController | null>(null);
   const fuentesFallidasRef = useRef<Set<string>>(new Set());
   const seleccionManualRef = useRef(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -272,6 +275,9 @@ export function ReproductorAnimeExterno({
   const cargar = useCallback(
     async (sourceId?: string, positionOverride?: number, manual = false) => {
       const carga = ++cargaRef.current;
+      descargaRef.current?.abort();
+      const control = new AbortController();
+      descargaRef.current = control;
       seleccionManualRef.current = manual;
       guardarProgreso(currentRef.current, durationRef.current);
       progresoListoRef.current = false;
@@ -293,7 +299,7 @@ export function ReproductorAnimeExterno({
         const suffix = params.size ? `?${params}` : "";
         const res = await fetch(
           `/api/anime/${source}/${encodeURIComponent(slug)}/${encodeURIComponent(episode)}${suffix}`,
-          { cache: "no-store" }
+          { cache: "no-store", signal: control.signal }
         );
         const next = await res.json();
         if (carga !== cargaRef.current) return;
@@ -309,7 +315,7 @@ export function ReproductorAnimeExterno({
           });
           const progressRes = await fetch(
             `/api/anime/externo/progreso?${progressParams}`,
-            { cache: "no-store" }
+            { cache: "no-store", signal: control.signal }
           );
           if (!progressRes.ok) throw new Error("No se pudo recuperar el minuto guardado. Reintentá para conservar tu progreso.");
           const progress = await progressRes.json();
@@ -350,7 +356,10 @@ export function ReproductorAnimeExterno({
     fuentesFallidasRef.current.clear();
     setAvisoFuente(null);
     void cargar();
-    return () => { cargaRef.current += 1; };
+    return () => {
+      cargaRef.current += 1;
+      descargaRef.current?.abort();
+    };
   }, [cargar]);
 
   useEffect(() => {
@@ -470,6 +479,12 @@ export function ReproductorAnimeExterno({
         // Se mantiene sin worker para que Tauri y Capacitor usen el mismo
         // contexto autenticado al pedir el manifiesto a MangaTotal.
         enableWorker: false,
+        // Limitar el vídeo retenido en RAM sin forzar una resolución menor.
+        ...(isAndroidApp() ? {
+          backBufferLength: 20,
+          maxBufferLength: esConexionLenta() ? 12 : 25,
+          maxMaxBufferLength: esConexionLenta() ? 24 : 50,
+        } : {}),
         lowLatencyMode: false,
         startPosition,
         manifestLoadingTimeOut: 8_000,

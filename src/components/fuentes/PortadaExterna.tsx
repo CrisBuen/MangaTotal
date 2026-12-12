@@ -1,7 +1,8 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
-import { ImagenFuente } from "./ImagenFuente";
 import { esImagenIkigai, extraerUrlSubyacente } from "@/lib/imagenFuenteNativa";
 import { portadaOlympusVigente } from "@/lib/portadasOlympus";
 import { fuenteNativaDisponible } from "@/lib/fuenteNativa";
@@ -86,14 +87,13 @@ function Portada({ source, externalId, src, onError, ...props }: Props) {
     // El CDN actual entrega la imagen directamente al WebView. Si falla, las apps
     // consultan la portada vigente y la intentan una vez, incluso si conserva la URL.
     const url = typeof portada === "string" ? portadaOlympusVigente(extraerUrlSubyacente(portada)) : portada;
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img {...props} alt={props.alt} ref={elemento} key={consultada ? "consultada" : "guardada"} src={url} onError={e => {
+    return <PortadaMovil {...props} alt={props.alt} ref={elemento} key={consultada ? "consultada" : "guardada"} src={url} onError={e => {
       if (fuenteNativaDisponible()) setFallo(true);
       else retryThroughProxy(e.currentTarget);
       onError?.(e);
     }} />;
   }
-  return <ImagenFuente {...props} ref={elemento} src={portada} onError={e => {
+  return <PortadaMovil nativa {...props} ref={elemento} src={portada} onError={e => {
     setFallo(true); onError?.(e);
   }} />;
 }

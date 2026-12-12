@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/ui/AppHeader";
 import { MobileNav } from "@/components/ui/MobileNav";
 import { ReadingNavigation } from "./ReadingNavigation";
 import { esRutaExclusivaLectura } from "@/lib/readingNavigation";
+import { isAndroidApp } from "@/lib/appVersion";
 
 export type ExperienceMode = "lectura" | "anime";
 export interface ExperienceUser { nickname: string; avatarPath: string | null; isAdmin: boolean; animeEnabled: boolean }
@@ -14,6 +15,11 @@ export const useExperience = () => useContext(ExperienceContext);
 
 export function ExperienceShell({ user, animeEnabled, children }: { user: ExperienceUser | null; animeEnabled: boolean; children: ReactNode }) {
   const path = usePathname();
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    document.documentElement.classList.add("mt-android");
+    return () => document.documentElement.classList.remove("mt-android");
+  }, []);
   const params = useSearchParams();
   const [previous, setPrevious] = useState<ExperienceMode>("lectura");
   const animeRoute = /^\/(explorar|anime)\/(jkanime|tioanime|mundodonghua|hentaitv)(\/|$)/.test(path) || (path === "/explorar" && params.get("seccion") === "animada");

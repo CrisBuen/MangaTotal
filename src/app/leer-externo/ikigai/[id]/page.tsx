@@ -4,6 +4,7 @@ import { AvisoFuente } from "@/components/fuentes/AvisoFuente";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { OlympusReader } from "@/components/reader/OlympusReader";
+import { abrirCapitulo, prepararCapitulo } from "@/lib/capituloMovil";
 import { IKIGAI_NOMBRE, IKIGAI_WEB, ikigaiDisponible, lecturaIkigai } from "@/lib/ikigai";
 
 /** Lector de Ikigai Mangas: las páginas se piden desde el dispositivo. */
@@ -25,7 +26,7 @@ export default function LeerIkigaiPage(props: { params: Promise<{ id: string }> 
       if (!ikigaiDisponible()) {
         throw new Error(IKIGAI_NOMBRE + " solo está disponible en la app de Android o de Windows");
       }
-      const resultado = await lecturaIkigai(chapterId, slug);
+      const resultado = await abrirCapitulo(`ikigai:${slug}:${chapterId}`, () => lecturaIkigai(chapterId, slug));
       if (actual === solicitud.current) setLectura(resultado);
     } catch (err) {
       if (actual === solicitud.current) setError(err);
@@ -88,6 +89,11 @@ export default function LeerIkigaiPage(props: { params: Promise<{ id: string }> 
       initialMode="cascade"
       initialPage={paginaInicial}
       source="ikigai"
+      prepararSiguiente={async () => {
+        if (!siguiente || !ikigaiDisponible()) return;
+        const datos = await prepararCapitulo(`ikigai:${slug}:${siguiente.id}`, () => lecturaIkigai(siguiente.id, slug));
+        return datos.cap.paginas[0];
+      }}
       hrefVolver={"/externo/ikigai/" + slug}
       hrefCapitulo={(capId) => "/leer-externo/ikigai/" + capId + "?slug=" + slug}
     />

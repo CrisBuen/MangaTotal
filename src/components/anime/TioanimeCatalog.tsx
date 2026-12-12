@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -498,8 +500,7 @@ export function TioanimeCatalog({ initial = {} }: { initial?: Record<string, str
                     </span>
                   )}
                   {anime.cover_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={anime.cover_url} alt={anime.title} className="h-full w-full object-cover transition duration-500" loading="lazy" referrerPolicy="no-referrer" />
+                    <PortadaMovil src={anime.cover_url} alt={anime.title} className="h-full w-full object-cover transition duration-500" loading="lazy" referrerPolicy="no-referrer" />
                   ) : <div className="grid h-full place-items-center text-[13px] text-subtle">Sin portada</div>}
                 </div>
                 <div className="px-1 pt-4">

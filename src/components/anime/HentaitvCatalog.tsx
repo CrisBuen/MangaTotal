@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -473,11 +475,10 @@ export function HentaitvCatalog() {
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {series.map((anime) => (
-            <Link key={anime.id} prefetch={false} href={`/explorar/hentaitv/${anime.slug}`} className="group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <Link key={anime.id} prefetch={false} href={`/explorar/hentaitv/${anime.slug}`} className="mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
                 {anime.cover_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={anime.cover_url} alt={anime.title} className="h-full w-full object-cover transition duration-500" loading="lazy" referrerPolicy="no-referrer" />
+                  <PortadaMovil src={anime.cover_url} alt={anime.title} className="h-full w-full object-cover transition duration-500" loading="lazy" referrerPolicy="no-referrer" />
                 ) : <div className="grid h-full place-items-center text-[13px] text-subtle">Sin portada</div>}
               </div>
               <div className="px-1 pt-4">

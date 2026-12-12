@@ -450,8 +450,11 @@ interface CapituloDetalleApi {
  * Páginas de un capítulo. Las imágenes viven en su CDN bajo un token (`jit`)
  * que viene con cada pedido, así que la URL se arma en el momento.
  */
-export async function capituloTmo(slugSerie: string, slugCapitulo: string) {
-  const data = await pedir<CapituloDetalleApi>(`/single/manga/${slugSerie}/${slugCapitulo}`);
+export async function capituloTmo(slugSerie: string, slugCapitulo: string, soloDirecto = false) {
+  const ruta = `/single/manga/${slugSerie}/${slugCapitulo}`;
+  const data = soloDirecto
+    ? (await traerJson<Respuesta<CapituloDetalleApi>>(`${TMO_API}${ruta}`)).data
+    : await pedir<CapituloDetalleApi>(ruta);
   if (!permitidaEnEstaEdicion(data.manga)) {
     throw new Error("Este contenido no está disponible en la edición de Google Play");
   }
@@ -461,6 +464,7 @@ export async function capituloTmo(slugSerie: string, slugCapitulo: string) {
     .slice()
     .sort((a, b) => a.page_number - b.page_number)
     .map((img) => `${TMO_CDN}/manga/${c.jit}/${img.image_url}`);
+  if (soloDirecto && (!c.jit || !paginas.length)) throw new Error("Capítulo no disponible para precarga");
 
   return {
     id: slugCapitulo,

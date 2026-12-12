@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
@@ -214,8 +216,7 @@ function Tarjeta({
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
         {entrada.cover_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <PortadaMovil
             src={entrada.cover_url}
             alt={entrada.title}
             className="h-full w-full object-cover"

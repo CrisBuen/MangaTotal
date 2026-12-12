@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import { usePathname, useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EpisodeWatchLink } from "@/components/anime/EpisodeWatchLink";
@@ -133,8 +135,7 @@ export default function FichaHentaitvPage(props: { params: Promise<{ slug: strin
         <div className="w-full shrink-0 sm:w-52">
           <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
             {ficha.cover_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={ficha.cover_url} alt={ficha.title} className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+              <PortadaMovil src={ficha.cover_url} alt={ficha.title} className="h-full w-full object-cover" referrerPolicy="no-referrer" />
             )}
           </div>
         </div>
@@ -194,8 +195,7 @@ export default function FichaHentaitvPage(props: { params: Promise<{ slug: strin
                 <EpisodeWatchLink key={episode.id} href={`/explorar/hentaitv/${ficha.slug}/${episode.number}`} className="group overflow-hidden rounded-[10px] border border-line bg-panel transition hover:border-line-strong">
                   <div className="relative aspect-video bg-[var(--surface-raised)]">
                     {episode.image_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={episode.image_url} alt="" className={`h-full w-full object-cover transition ${progreso?.completed ? "grayscale opacity-35" : ""}`} loading="lazy" referrerPolicy="no-referrer" />
+                      <PortadaMovil src={episode.image_url} alt="" className={`h-full w-full object-cover transition ${progreso?.completed ? "grayscale opacity-35" : ""}`} loading="lazy" referrerPolicy="no-referrer" />
                     )}
                   </div>
                   <div className="p-3">

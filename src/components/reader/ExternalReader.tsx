@@ -21,6 +21,7 @@ import {
 import { RtlReader } from "./RtlReader";
 import type { ReaderPage, ReadingMode } from "./types";
 import { useProgresoExterno } from "./useProgresoExterno";
+import { useSiguienteMovil } from "./usePrecargaMovil";
 
 const CONTROLS_HIDE_MS = 2500;
 
@@ -79,6 +80,18 @@ export function ExternalReader({
   const containerRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentPageRef = useRef(paginaSegura);
+  useSiguienteMovil(currentPage, pages.length, chapter.id, nextChapter ? async signal => {
+    if (!/^[0-9a-f-]{36}$/i.test(nextChapter.id)) return;
+    const respuesta = await fetch(`https://api.mangadex.org/at-home/server/${nextChapter.id}`, {
+      signal, credentials: "omit", redirect: "error",
+    });
+    if (!respuesta.ok) return;
+    const { baseUrl, chapter: cap } = await respuesta.json();
+    if (!cap?.data?.[0] || !cap.hash || !baseUrl) return;
+    const base = new URL(baseUrl);
+    if (base.protocol !== "https:" || !/(^|\.)mangadex\.(network|org)$/.test(base.hostname)) return;
+    return `${base.origin}/data/${cap.hash}/${cap.data[0]}`;
+  } : undefined);
 
   useEffect(() => {
     setMode(leerModoLecturaPreferido(initialMode));

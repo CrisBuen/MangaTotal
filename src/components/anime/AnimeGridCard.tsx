@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 
 export interface AnimeCard {
@@ -19,12 +21,11 @@ export function AnimeGridCard({ anime }: { anime: AnimeCard }) {
   return (
     <Link
       href={`/anime/${anime.id}`}
-      className="group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
         {anime.cover_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <PortadaMovil
             src={anime.cover_url}
             alt={anime.title}
             className="h-full w-full object-cover transition duration-500"

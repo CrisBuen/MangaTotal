@@ -5,6 +5,8 @@ import { use, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { OlympusReader } from "@/components/reader/OlympusReader";
 import { LC_NOMBRE, paginasLc } from "@/lib/leercapitulo";
+import { fuenteNativaDisponible } from "@/lib/fuenteNativa";
+import { abrirCapitulo, prepararCapitulo } from "@/lib/capituloMovil";
 
 type Capitulo = Awaited<ReturnType<typeof paginasLc>>;
 
@@ -25,7 +27,7 @@ export default function LeerLcPage(props: { params: Promise<{ id: string }> }) {
     setError(null);
     setCapitulo(null);
     try {
-      setCapitulo(await paginasLc(serieId, slug, numero));
+      setCapitulo(await abrirCapitulo(`lc:${serieId}:${slug}:${numero}`, () => paginasLc(serieId, slug, numero)));
     } catch (err) {
       setError(err);
     }
@@ -86,6 +88,12 @@ export default function LeerLcPage(props: { params: Promise<{ id: string }> }) {
       initialMode="cascade"
       initialPage={Number(params.get("page")) || 1}
       source="leercapitulo"
+      prepararSiguiente={async () => {
+        const id = capitulo.siguiente;
+        if (!id || !fuenteNativaDisponible()) return;
+        const cap = await prepararCapitulo(`lc:${serieId}:${slug}:${id}`, () => paginasLc(serieId, slug, id));
+        return cap.paginas[0];
+      }}
       hrefVolver={volver}
       hrefCapitulo={href}
     />

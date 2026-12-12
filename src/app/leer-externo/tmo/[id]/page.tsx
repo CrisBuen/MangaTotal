@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { OlympusReader } from "@/components/reader/OlympusReader";
 import { TMO_NOMBRE, capituloTmo } from "@/lib/zonatmo";
 import { cargarConCacheAndroid } from "@/lib/androidCache";
+import { abrirCapitulo, prepararCapitulo } from "@/lib/capituloMovil";
 
 type Capitulo = Awaited<ReturnType<typeof capituloTmo>>;
 
@@ -29,7 +30,7 @@ export default function LeerTmoPage(props: { params: Promise<{ id: string }> }) 
     try {
       const cap = await cargarConCacheAndroid<Capitulo>(
         `capitulo:tmo:${slug}:${slugCapitulo}`,
-        () => capituloTmo(slug, slugCapitulo),
+        () => abrirCapitulo(`tmo:${slug}:${slugCapitulo}`, () => capituloTmo(slug, slugCapitulo)),
         {
           publicCache: true,
           freshForMs: 5 * 60 * 1000,
@@ -110,6 +111,12 @@ export default function LeerTmoPage(props: { params: Promise<{ id: string }> }) 
       initialMode={capitulo.derechaAIzquierda ? "rtl" : "cascade"}
       initialPage={Number(params.get("page")) || 1}
       source="tmo"
+      prepararSiguiente={async () => {
+        const id = capitulo.siguiente?.id;
+        if (!id) return;
+        const cap = await prepararCapitulo(`tmo:${slug}:${id}`, () => capituloTmo(slug, id, true));
+        return cap.paginas[0];
+      }}
       hrefVolver={volver}
       hrefCapitulo={(capId) => `/leer-externo/tmo/${capId}?tipo=${tipo}&id=${serieId}&slug=${slug}`}
     />

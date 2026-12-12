@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
@@ -10,7 +12,6 @@ import { BotonMigrar } from "@/components/library/BotonMigrar";
 import { BotonFlotanteLectura } from "@/components/reader/BotonFlotanteLectura";
 import { paginaCapitulo, useProgresoSerie } from "@/components/library/useProgresoSerie";
 import { Surface } from "@/components/ui/Surface";
-import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
 import { anotarHistorial } from "@/components/library/historial";
 import { cargarConCacheAndroid } from "@/lib/androidCache";
 import { normalizarClaveRuta, useRestaurarScroll } from "@/lib/navegacionEstado";
@@ -158,7 +159,7 @@ export default function SerieHitomiPage(props: {
         <div className="w-44 shrink-0 overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)] sm:w-52">
           <div className="aspect-[2/3]">
             {portadaUrl ? (
-              <ImagenFuente
+              <PortadaMovil nativa
                 src={portadaUrl}
                 alt={tituloLimpio}
                 className="h-full w-full object-cover"

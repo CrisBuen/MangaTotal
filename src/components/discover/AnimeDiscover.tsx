@@ -1,5 +1,8 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+import { useFichaMovil } from "@/components/anime/useFichaMovil";
+
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -63,8 +66,7 @@ async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
 function Poster({ item, onPreview, saved = false }: { item: Series; onPreview: (item: Series) => void; saved?: boolean }) {
   return <button className={`od-media-card text-left ${saved ? "opacity-60" : ""}`} onClick={() => onPreview(item)} aria-label={`Ver ficha de ${item.title}`}>
     <span className="od-media-thumb relative">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {item.cover_url ? <img src={item.cover_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="od-no-cover">Sin portada</span>}
+      {item.cover_url ? <PortadaMovil src={item.cover_url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="od-no-cover">Sin portada</span>}
       <span className="od-media-play" aria-hidden="true">▶</span>
       {saved && (
         <span
@@ -128,6 +130,7 @@ function leerPaginaSheet(source: Source, slug: string): number {
 
 function AnimeSheet({ source, item, close, onLibraryChange }: { source: Source; item: Series; close: () => void; onLibraryChange: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const pedirFicha = useFichaMovil();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [progress, setProgress] = useState<Progress[]>([]);
   const [page, setPageState] = useState(() => leerPaginaSheet(source, item.slug));
@@ -164,12 +167,12 @@ function AnimeSheet({ source, item, close, onLibraryChange }: { source: Source; 
     let active = true;
     const timer = setTimeout(() => controller.abort(), 25000);
     setLoading(true); setError("");
-    request<Detail>(`/api/anime/${source}/${encodeURIComponent(item.slug)}?page=${page}`, controller.signal)
+    pedirFicha<Detail>(`/api/anime/${source}/${encodeURIComponent(item.slug)}?page=${page}`, controller.signal)
       .then(value => { if (active) setDetail(value); })
       .catch(err => { if (active) setError(controller.signal.aborted ? "La fuente tardó demasiado. Podés reintentar o abrir la ficha completa." : err.message); })
       .finally(() => { clearTimeout(timer); if (active) setLoading(false); });
     return () => { active = false; clearTimeout(timer); controller.abort(); };
-  }, [source, item.slug, page, attempt]);
+  }, [source, item.slug, page, attempt, pedirFicha]);
   const detailId = detail ? String(detail.id) : null;
   useEffect(() => {
     if (!detailId) return;
@@ -184,8 +187,7 @@ function AnimeSheet({ source, item, close, onLibraryChange }: { source: Source; 
   const latest = progress[0];
   return <dialog ref={dialog} className="od-dialog" aria-labelledby="od-sheet-title" onCancel={event => { event.preventDefault(); dismiss(); }} onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
     <div className="od-dialog-head">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {item.cover_url && <img src={item.cover_url} alt="" referrerPolicy="no-referrer" />}
+      {item.cover_url && <PortadaMovil src={item.cover_url} alt="" referrerPolicy="no-referrer" />}
       <button className="od-dialog-close" onClick={dismiss} aria-label="Cerrar ficha">×</button>
       <h2 id="od-sheet-title">{detail?.title ?? item.title}</h2>
     </div>
@@ -286,6 +288,7 @@ export function AnimeDiscover({ source }: { source: Source }) {
   const [attempt, setAttempt] = useState(0);
   // La caché pertenece a esta vista/cuenta; nunca se comparte progreso en una caché pública.
   const requests = useRef(new Map<string, Promise<Catalog>>());
+  const pedirCatalogo = useFichaMovil();
   const controllers = useRef(new Set<AbortController>());
   useEffect(() => {
     requests.current.clear();
@@ -297,12 +300,12 @@ export function AnimeDiscover({ source }: { source: Source }) {
     if (existing) return existing;
     const controller = new AbortController(); controllers.current.add(controller);
     const timer = setTimeout(() => controller.abort(), 25000);
-    const pending = request<Catalog>(`/api/anime/${source}?${query}`, controller.signal)
+    const pending = pedirCatalogo<Catalog>(`/api/anime/${source}?${query}`, controller.signal)
       .catch(err => { requests.current.delete(query); throw err; })
       .finally(() => { clearTimeout(timer); controllers.current.delete(controller); });
     requests.current.set(query, pending);
     return pending;
-  }, [source]);
+  }, [source, pedirCatalogo]);
   useEffect(() => { const active = controllers.current; return () => { active.forEach(controller => controller.abort()); }; }, []);
   useEffect(() => {
     if (directory || personalView) return;
@@ -476,8 +479,7 @@ export function AnimeDiscover({ source }: { source: Source }) {
       {continuing.length > 0 && <MediaRail title="Continuar viendo" wide href={historyUrl}>
         {continuing.map(item => <div className="od-media-card" key={item.external_id}>
           <EpisodeWatchLink className="od-media-thumb" href={item.resume_href!}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {item.cover_url && <img src={item.cover_url} alt={item.title} loading="lazy" referrerPolicy="no-referrer" />}
+            {item.cover_url && <PortadaMovil src={item.cover_url} alt={item.title} loading="lazy" referrerPolicy="no-referrer" />}
             <span className="od-media-play" aria-hidden="true">▶</span>
             {item.last_duration_seconds > 0 && <span className="od-media-progress"><span style={{ width: `${Math.min(100, item.last_position_seconds / item.last_duration_seconds * 100)}%` }} /></span>}
           </EpisodeWatchLink>

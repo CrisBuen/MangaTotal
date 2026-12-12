@@ -147,9 +147,17 @@ function recordar(src: string, blob: Blob) {
 }
 const cancelacion = () => Object.assign(new Error("Carga cancelada"), { name: "AbortError" });
 
+function limiteDescargas() {
+  if (typeof window === "undefined" || !(window as PuenteNativo).Capacitor) return 6;
+  const red = typeof navigator !== "undefined" ?
+    (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean; type?: string } }).connection : undefined;
+  if (red?.saveData || /2g|3g/.test(red?.effectiveType ?? "")) return 2;
+  return red?.type === "wifi" ? 5 : 3;
+}
+
 function avanzar() {
   cola.sort((a, b) => b.prioridad - a.prioridad);
-  while (activas < 6 && cola.length) {
+  while (activas < limiteDescargas() && cola.length) {
     const pedido = cola.shift()!;
     pedido.iniciado = true;
     activas++;
@@ -210,7 +218,9 @@ async function descargar(src: string): Promise<Blob> {
       if (typeof respuesta.data !== "string" || respuesta.data.length > 28 * 1024 * 1024) {
         throw new Error("Respuesta inválida");
       }
-      bytes = Uint8Array.from(atob(respuesta.data), (c) => c.charCodeAt(0));
+      const binario = atob(respuesta.data);
+      bytes = new Uint8Array(binario.length);
+      for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
     } else if (app.__TAURI__?.core?.invoke) {
       bytes = new Uint8Array(await app.__TAURI__.core.invoke("traer_imagen", { url: urlReal }));
     } else {
@@ -232,7 +242,7 @@ async function descargar(src: string): Promise<Blob> {
   return new Blob([bytes], { type: tipo });
 }
 
-/** Seis descargas concurrentes; salir de una vista descarta su trabajo todavía no iniciado. */
+/** Al salir de una vista se descarta su trabajo todavía no iniciado. */
 export function cargarImagenNativa(
   src: string,
   opciones: { signal?: AbortSignal; prioridad?: number } = {}

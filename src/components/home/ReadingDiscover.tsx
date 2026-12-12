@@ -1,11 +1,12 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MediaRail } from "@/components/discover/MediaRail";
 import { Chip } from "@/components/ui/Chip";
-import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
 import { buscarReferenciaBiblioteca, type ReferenciaBiblioteca } from "@/lib/identidadBiblioteca";
 import {
   escribirUrlHistorial,
@@ -226,7 +227,7 @@ function UniversalRail({
                   </span>
                 )}
                 {item.cover_url ? (
-                  <ImagenFuente
+                  <PortadaMovil nativa
                     src={item.cover_url}
                     alt={item.title}
                     className="h-full w-full object-cover transition duration-300"

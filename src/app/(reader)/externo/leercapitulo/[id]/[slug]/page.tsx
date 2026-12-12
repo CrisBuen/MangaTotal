@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { VolverFuente } from "@/components/library/VolverFuente";
@@ -102,8 +104,7 @@ export default function SerieLcPage(props: {
         <div className="w-full shrink-0 sm:w-48">
           <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
             {ficha.cover_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <PortadaMovil
                 src={ficha.cover_url}
                 alt={ficha.title}
                 className="h-full w-full object-cover"

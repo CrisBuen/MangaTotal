@@ -6,7 +6,7 @@ import { cargarPaginaCw, esPaginaCw } from "@/lib/catharsis";
 
 const CW_DIRECTUS_ASSETS_HEREDADO = "https://direct-new-catha.catharsisfood.com/assets/";
 
-function normalizarSrcImagen(
+export function normalizarSrcImagen(
   src: ImgHTMLAttributes<HTMLImageElement>["src"]
 ): ImgHTMLAttributes<HTMLImageElement>["src"] {
   // Directus cerró /assets con 401 el 25/11/2026; reescribir aquí cura al vuelo las

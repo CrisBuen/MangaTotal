@@ -47,10 +47,11 @@ test("rechaza versión o nombre desincronizados", () => {
 test("Explorar usa el puente en Ikigai y la portada directa recuperable en Olympus", () => {
   const pagina = leer("src/app/(reader)/explorar/page.tsx");
   const tarjeta = (fuente) => pagina.split("href={`/externo/" + fuente + "/${s.slug}`}" )[1]?.split("</Link>")[0];
-  assert.match(tarjeta("ikigai"), /<ImagenFuente\s/);
+  assert.match(tarjeta("ikigai"), /<PortadaMovil nativa\s/);
+  assert.match(leer("src/components/fuentes/PortadaMovil.tsx"), /nativa \? ImagenFuente : ImagenDirecta/);
   assert.doesNotMatch(tarjeta("ikigai"), /<img\s/);
   assert.match(tarjeta("olympus"), /<PortadaExterna source="olympus"/);
-  assert.match(leer("src/components/fuentes/PortadaExterna.tsx"), /if \(source === "olympus"\) \{[^}]*return <img /);
+  assert.match(leer("src/components/fuentes/PortadaExterna.tsx"), /if \(source === "olympus"\) \{[^}]*return <PortadaMovil \{/);
 });
 test("ambos puentes permiten solo el host nuevo de Ikigai, no radiot.space entero", () => {
   for (const ruta of ["desktop/src-tauri/src/main.rs", "mobile/patches/FuentesPlugin.java"]) {

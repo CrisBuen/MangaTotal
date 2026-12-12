@@ -1,5 +1,6 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { SectionHeading, Surface } from "@/components/ui/Surface";
@@ -138,8 +139,7 @@ export default function MiListaPage() {
                     <Link href={`/anime/${e.anilist_id}`} className="w-16 shrink-0 sm:w-20">
                       <div className="aspect-[2/3] overflow-hidden rounded-md bg-[var(--surface-raised)]">
                         {e.cover_url && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
+                          <PortadaMovil
                             src={e.cover_url}
                             alt={e.title}
                             className="h-full w-full object-cover"

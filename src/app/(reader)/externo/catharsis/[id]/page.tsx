@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { VolverFuente } from "@/components/library/VolverFuente";
@@ -128,8 +130,7 @@ export default function SerieCwPage(props: { params: Promise<{ id: string }> }) 
         <div className="mx-auto w-44 shrink-0 sm:mx-0 sm:w-56">
           <div className="aspect-[2/3] overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
             {ficha.portada && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <PortadaMovil
                 src={imagenCw(ficha.portada, 400)}
                 alt={ficha.nombre}
                 className="h-full w-full object-cover"

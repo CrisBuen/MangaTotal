@@ -21,6 +21,7 @@ import {
 import { RtlReader } from "./RtlReader";
 import type { ReaderPage, ReadingMode } from "./types";
 import { useProgresoExterno } from "./useProgresoExterno";
+import { useSiguienteMovil } from "./usePrecargaMovil";
 
 const CONTROLS_HIDE_MS = 2500;
 
@@ -47,6 +48,7 @@ export function OlympusReader({
   externalId,
   hrefVolver,
   hrefCapitulo,
+  prepararSiguiente,
 }: {
   chapter: { id: number | string; name: string; urlOriginal: string };
   serie: { slug: string; tipo: string; urlOriginal: string };
@@ -64,6 +66,7 @@ export function OlympusReader({
   /** Enlaces propios de la fuente; por defecto, los de Olympus. */
   hrefVolver?: string;
   hrefCapitulo?: (id: number | string) => string;
+  prepararSiguiente?: () => Promise<string | undefined>;
 }) {
   const maxPage = Math.max(1, pages.length);
   const paginaSegura = Math.min(maxPage, Math.max(1, Math.trunc(initialPage || 1)));
@@ -83,6 +86,7 @@ export function OlympusReader({
   // manejadores que se registran una sola vez al montar
   const usaPuenteNativo = useRef(false);
   const currentPageRef = useRef(paginaSegura);
+  useSiguienteMovil(currentPage, pages.length, progressKey, nextChapter ? prepararSiguiente : undefined);
 
   useEffect(() => {
     setMode(leerModoLecturaPreferido(initialMode));

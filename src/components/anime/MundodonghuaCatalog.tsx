@@ -1,5 +1,7 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -452,8 +454,7 @@ export function MundodonghuaCatalog({ initial = {} }: { initial?: Record<string,
                     </span>
                   )}
                   {anime.cover_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <PortadaMovil
                       src={anime.cover_url}
                       alt={anime.title}
                       className="h-full w-full object-cover transition duration-500"

@@ -1,3 +1,4 @@
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrackerPanel } from "@/components/anime/TrackerPanel";
@@ -67,8 +68,7 @@ export default async function AnimeDetailPage(props: { params: Promise<{ id: str
 
       {anime.banner_url && (
         <div className="relative -mt-4 h-48 overflow-hidden rounded-[10px] border border-line sm:h-64">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <PortadaMovil
             src={anime.banner_url}
             alt=""
             className="h-full w-full object-cover opacity-60"
@@ -89,8 +89,7 @@ export default async function AnimeDetailPage(props: { params: Promise<{ id: str
           <div className="overflow-hidden rounded-[10px] border border-line bg-[var(--surface-raised)]">
             <div className="aspect-[2/3]">
               {anime.cover_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <PortadaMovil
                   src={anime.cover_url}
                   alt={anime.title}
                   className="h-full w-full object-cover"
@@ -222,8 +221,7 @@ export default async function AnimeDetailPage(props: { params: Promise<{ id: str
                   <Link key={r.id} href={`/anime/${r.id}`} className="group block">
                     <div className="aspect-[2/3] overflow-hidden rounded-md border border-line bg-[var(--surface-raised)] transition-colors group-hover:border-line-strong">
                       {r.cover_url && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <PortadaMovil
                           src={r.cover_url}
                           alt={r.title}
                           className="h-full w-full object-cover"

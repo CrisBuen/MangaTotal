@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AjustesFuentes } from "@/components/fuentes/AjustesFuentes";
+import { AjustesRendimiento } from "@/components/fuentes/AjustesRendimiento";
 import { Badge, EmptyState } from "@/components/ui/Feedback";
 import { Button } from "@/components/ui/Button";
 import { SectionHeading, Surface } from "@/components/ui/Surface";
@@ -249,6 +250,7 @@ export default function AjustesPage() {
         </>
       )}
 
+      {enAndroid && <AjustesRendimiento />}
       <section>
         <h2 className="mb-5 font-display text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-[-0.035em] text-ink">
           Avanzado

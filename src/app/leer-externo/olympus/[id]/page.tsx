@@ -6,7 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { OlympusReader } from "@/components/reader/OlympusReader";
 import { OLYMPUS_NOMBRE, urlSerieEnOlympus } from "@/lib/olympus";
 import { cargarConCacheAndroid } from "@/lib/androidCache";
-import { pedirCapituloOlympus } from "@/lib/olympusCliente";
+import { abrirCapitulo, prepararCapitulo } from "@/lib/capituloMovil";
+import { capituloNativoDirecto, pedirCapituloOlympus } from "@/lib/olympusCliente";
 
 interface CapituloData {
   id: number;
@@ -48,7 +49,7 @@ export default function LeerOlympusPage(props: { params: Promise<{ id: string }>
       const data = await cargarConCacheAndroid<CapituloData>(
         `capitulo:olympus:${id}`,
         async (signal) => {
-          return pedirCapituloOlympus(id, slugParam, tipo, signal, capParam);
+          return abrirCapitulo(`olympus:${tipo}:${slugParam}:${id}`, () => pedirCapituloOlympus(id, slugParam, tipo, signal, capParam));
         },
         {
           publicCache: true,
@@ -119,6 +120,13 @@ export default function LeerOlympusPage(props: { params: Promise<{ id: string }>
       }))}
       prevChapter={capitulo.prev}
       nextChapter={capitulo.next}
+      prepararSiguiente={async () => {
+        const vecino = capitulo.next;
+        if (!vecino?.id || !vecino.name) return;
+        const datos = await prepararCapitulo(`olympus:${tipo}:${slugFinal}:${vecino.id}`, () =>
+          capituloNativoDirecto(vecino.id, slugFinal, tipo, vecino.name, true));
+        return datos.pages[0];
+      }}
       initialMode="cascade"
       initialPage={paginaInicial}
       source="olympus"

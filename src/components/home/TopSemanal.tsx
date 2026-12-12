@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
 import { useEffect, useState } from "react";
 import { MediaRail } from "@/components/discover/MediaRail";
 import { cargarConCacheAndroid } from "@/lib/androidCache";
@@ -112,8 +113,7 @@ export function TopSemanal() {
         ? Array.from({ length: 8 }, (_, i) => <div key={i} className="od-card-skeleton" aria-hidden="true" />)
         : series.map((serie, i) => <Link key={serie.fuente + serie.href} href={serie.href} prefetch={false} className="od-media-card">
           <div className="od-thumb">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {serie.portada && <img src={serie.portada} alt={serie.titulo} loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+            {serie.portada && <PortadaMovil src={serie.portada} alt={serie.titulo} loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
             <span className="od-card-source">{i + 1}</span>
           </div>
           <h3>{serie.titulo}</h3><p>{serie.fuenteNombre}{serie.nota && ` · ${serie.nota}`}</p>

@@ -1,9 +1,10 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { buscarReferenciaBiblioteca, type ReferenciaBiblioteca } from "@/lib/identidadBiblioteca";
-import { ImagenFuente } from "@/components/fuentes/ImagenFuente";
 import { retryThroughProxy } from "@/components/reader/pageImage";
 import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -2251,13 +2252,12 @@ export default function ExplorarPage() {
               key={s.id}
               href={`/externo/${s.id}`}
               onClick={guardarScrollActual}
-              className={`group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("mangadex", s.id) ? "opacity-60" : ""}`}
+              className={`mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("mangadex", s.id) ? "opacity-60" : ""}`}
             >
               <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                 <MarcaGuardada visible={guardada("mangadex", s.id)} />
                 {s.cover_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <PortadaMovil
                     src={s.cover_url}
                     alt={s.title}
                     className="h-full w-full object-cover transition duration-500"
@@ -2435,7 +2435,7 @@ export default function ExplorarPage() {
                   href={`/externo/olympus/${s.slug}`}
                   prefetch={false}
                   onClick={guardarScrollActual}
-                  className={`group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("olympus", s.slug, s.type) ? "opacity-60" : ""}`}
+                  className={`mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("olympus", s.slug, s.type) ? "opacity-60" : ""}`}
                 >
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("olympus", s.slug, s.type)} />
@@ -2585,8 +2585,7 @@ export default function ExplorarPage() {
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("tmo", `${t.tipo}/${t.id}/${t.slug}`)} />
                     {t.cover_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <PortadaMovil
                         src={t.cover_url}
                         alt={t.title}
                         className="h-full w-full object-cover"
@@ -2622,13 +2621,12 @@ export default function ExplorarPage() {
                   key={s.id}
                   href={`/externo/catharsis/${s.id}`}
                   onClick={guardarScrollActual}
-                  className={`group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("catharsis", s.id) ? "opacity-60" : ""}`}
+                  className={`mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("catharsis", s.id) ? "opacity-60" : ""}`}
                 >
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("catharsis", s.id)} />
                     {s.portada && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <PortadaMovil
                         src={imagenCw(s.portada, 256)}
                         alt={s.nombre}
                         className="h-full w-full object-cover transition duration-500"
@@ -2703,13 +2701,12 @@ export default function ExplorarPage() {
                   key={t.id}
                   href={`/externo/leercapitulo/${t.id}/${t.slug}`}
                   onClick={guardarScrollActual}
-                  className={`group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("leercapitulo", `${t.id}/${t.slug}`) ? "opacity-60" : ""}`}
+                  className={`mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("leercapitulo", `${t.id}/${t.slug}`) ? "opacity-60" : ""}`}
                 >
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("leercapitulo", `${t.id}/${t.slug}`)} />
                     {t.cover_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <PortadaMovil
                         src={t.cover_url}
                         alt={t.title}
                         className="h-full w-full object-cover transition duration-500"
@@ -2776,13 +2773,12 @@ export default function ExplorarPage() {
                   key={t.id}
                   href={`/externo/tmo/${t.tipo}/${t.id}/${t.slug}`}
                   onClick={guardarScrollActual}
-                  className={`group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("tmo", `${t.tipo}/${t.id}/${t.slug}`) ? "opacity-60" : ""}`}
+                  className={`mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("tmo", `${t.tipo}/${t.id}/${t.slug}`) ? "opacity-60" : ""}`}
                 >
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("tmo", `${t.tipo}/${t.id}/${t.slug}`)} />
                     {t.cover_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <PortadaMovil
                         src={t.cover_url}
                         alt={t.title}
                         className="h-full w-full object-cover transition duration-500"
@@ -2852,12 +2848,12 @@ export default function ExplorarPage() {
                   key={s.slug}
                   href={`/externo/ikigai/${s.slug}`}
                   onClick={guardarScrollActual}
-                  className={`group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("ikigai", s.slug) ? "opacity-60" : ""}`}
+                  className={`mt-tarjeta group block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${guardada("ikigai", s.slug) ? "opacity-60" : ""}`}
                 >
                   <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                     <MarcaGuardada visible={guardada("ikigai", s.slug)} />
                     {s.cover_url && (
-                      <ImagenFuente
+                      <PortadaMovil nativa
                         src={s.cover_url}
                         alt={s.title}
                         className="h-full w-full object-cover transition duration-500"
@@ -2918,7 +2914,7 @@ export default function ExplorarPage() {
           <>
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {ehGalleries.map((s, idx) => (
-                <div key={`${s.gid}-${s.token}`} className="group block">
+                <div key={`${s.gid}-${s.token}`} className="mt-tarjeta group block">
                   <Link
                     href={`/externo/ehentai/${s.gid}/${s.token}`}
                     prefetch={false}
@@ -2928,8 +2924,7 @@ export default function ExplorarPage() {
                     <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                       <MarcaGuardada visible={guardada("ehentai", s.gid, "adult")} />
                       {s.thumb ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <PortadaMovil
                           src={s.thumb}
                           alt={s.title}
                           className="h-full w-full object-cover transition duration-500"
@@ -3664,7 +3659,7 @@ export default function ExplorarPage() {
                     ? `/api/externo/imagen?u=${encodeURIComponent(s.thumb)}`
                     : s.thumb;
                 return (
-                <div key={s.id} className="group block">
+                <div key={s.id} className="mt-tarjeta group block">
                   <Link
                     href={`/externo/hitomi/${s.id}`}
                     prefetch={false}
@@ -3674,7 +3669,7 @@ export default function ExplorarPage() {
                     <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-[var(--surface-raised)] border border-line transition-colors group-hover:border-line-strong">
                       <MarcaGuardada visible={guardada("hitomi", s.id, "adult")} />
                       {thumbUrl ? (
-                        <ImagenFuente
+                        <PortadaMovil nativa
                           src={thumbUrl}
                           alt={s.title}
                           className="h-full w-full object-cover transition duration-500"

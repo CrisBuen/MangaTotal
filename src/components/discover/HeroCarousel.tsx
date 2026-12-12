@@ -1,5 +1,6 @@
 "use client";
 
+import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AnimeArtwork } from "@/lib/animeArtwork";
@@ -59,8 +60,7 @@ function HeroArtwork({ item, active }: { item: HeroItem; active: boolean }) {
       {/* Fondo ambiental teatral para móvil y desktop */}
       {((item.poster && posterCover) || (!item.poster && banner)) && (
         <div className="od-ambient-backdrop" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <PortadaMovil
             src={item.poster && posterCover ? posterCover : banner!}
             alt=""
             className="od-ambient-img"
@@ -72,8 +72,7 @@ function HeroArtwork({ item, active }: { item: HeroItem; active: boolean }) {
 
       {/* En móvil para anime: la portada vertical (2:3) llena el héroe sin recortar personajes estilo Crunchyroll */}
       {item.poster && posterCover && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <PortadaMovil
           key={`mobile-${posterCover}`}
           className="od-slide-poster-mobile md:hidden"
           src={posterCover}
@@ -86,8 +85,7 @@ function HeroArtwork({ item, active }: { item: HeroItem; active: boolean }) {
 
       {/* Banner panorámico completo: en desktop para anime y en ambos para noticias de lectura */}
       {banner && unavailableUrl !== banner && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <PortadaMovil
           key={banner}
           className={`od-slide-art ${item.poster && posterCover ? "hidden md:block" : ""}`}
           src={banner}
@@ -115,8 +113,7 @@ function HeroArtwork({ item, active }: { item: HeroItem; active: boolean }) {
       {/* Si es un ítem de tipo póster vertical (anime sin arte horizontal), mostramos el póster nítido a la derecha en desktop */}
       {item.poster && !wide && posterCover && (
         <div className="od-hero-poster-container" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <PortadaMovil
             className="od-hero-poster-card"
             src={posterCover}
             alt=""
