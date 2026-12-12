@@ -88,7 +88,7 @@ fn validar_imagen_fuente(valor: &str) -> Result<url::Url, String> {
         }
         return Ok(u);
     }
-    let permitido = DOMINIOS_IMAGEN_FUENTES
+    let permitido = matches!(host.as_str(), "img.imolbl1.site" | "img2.1ikvisim.site") || DOMINIOS_IMAGEN_FUENTES
         .iter()
         .any(|p| host == *p || host.ends_with(&format!(".{p}")));
     let esquema_valido = u.scheme() == "https" || (u.scheme() == "http" && host.ends_with(".hath.network"));
@@ -113,7 +113,7 @@ fn aplicar_headers_imagen(pedido: reqwest::RequestBuilder, host: &str) -> reqwes
         pedido.header("Referer", "https://newcatharsis.dig-it.info/").header("X-Catharsis-Reader", "1")
     } else if h.contains("ikigai") {
         pedido.header("Referer", "https://visualikigai.cmpunjabrashancard.pk/").header("Sec-Fetch-Mode", "cors")
-    } else if h.contains("imagesolymp") || h.contains("swordflake") || h.contains("olympus") {
+    } else if h == "img.imolbl1.site" || h.contains("imagesolymp") || h.contains("swordflake") || h.contains("olympus") {
         pedido.header("Referer", "https://olympusxyz.com/")
     } else {
         pedido
@@ -273,7 +273,7 @@ const DOMINIOS_FUENTES: &[&str] = &[
 fn validar_url_fuente(valor: &str) -> Result<url::Url, String> {
     let destino = url::Url::parse(valor).map_err(|e| e.to_string())?;
     let host = destino.host_str().unwrap_or_default();
-    let host_permitido = DOMINIOS_FUENTES
+    let host_permitido = host == "api.mangadex.org" || DOMINIOS_FUENTES
         .iter()
         .any(|p| host == *p || host.ends_with(&format!(".{p}")));
     let segura = destino.scheme() == "https"

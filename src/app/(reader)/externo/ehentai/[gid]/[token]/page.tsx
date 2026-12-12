@@ -45,8 +45,8 @@ export default function SerieEhentaiPage(props: {
 
   const obtenerPaginas = useCallback(async (): Promise<string[]> => {
     return cargarConCacheAndroid<string[]>(
-      `paginas:ehentai:v2:${gid}:${token}`,
-      (signal) => pedirPaginasEhentai(gid, token, signal),
+      `descarga:ehentai:v1:${gid}:${token}`,
+      (signal) => pedirPaginasEhentai(gid, token, signal, true),
       {
         publicCache: true,
         freshForMs: 30 * 60 * 1000,

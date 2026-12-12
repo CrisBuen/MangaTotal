@@ -150,6 +150,7 @@ public class FuentesPlugin extends Plugin {
             }
         }
         if (!"https".equalsIgnoreCase(proto) && !normalizado.endsWith(".hath.network")) return false;
+        if (normalizado.equals("img.imolbl1.site") || normalizado.equals("img2.1ikvisim.site")) return true;
         for (String p : PERMITIDOS_IMAGEN) {
             if (normalizado.equals(p) || normalizado.endsWith("." + p)) return true;
         }
@@ -175,7 +176,7 @@ public class FuentesPlugin extends Plugin {
         } else if (h.contains("ikigai")) {
             conexion.setRequestProperty("Referer", "https://visualikigai.cmpunjabrashancard.pk/");
             conexion.setRequestProperty("Sec-Fetch-Mode", "cors");
-        } else if (h.contains("imagesolymp") || h.contains("swordflake") || h.contains("olympus")) {
+        } else if (h.equals("img.imolbl1.site") || h.contains("imagesolymp") || h.contains("swordflake") || h.contains("olympus")) {
             conexion.setRequestProperty("Referer", "https://olympusxyz.com/");
         }
     }
@@ -571,6 +572,7 @@ public class FuentesPlugin extends Plugin {
             return false;
         }
         String normalizado = host.toLowerCase(Locale.ROOT);
+        if (normalizado.equals("api.mangadex.org")) return true;
         for (String p : PERMITIDOS) {
             if (normalizado.equals(p) || normalizado.endsWith("." + p)) {
                 return true;

@@ -4,7 +4,7 @@ import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VolverFuente } from "@/components/library/VolverFuente";
 import { SaveExternalButton } from "@/components/library/SaveExternalButton";
 import { BotonDescargaCapitulo } from "@/components/reader/BotonDescargaCapitulo";
@@ -42,6 +42,7 @@ export default function SerieHitomiPage(props: {
   const claveRuta = useMemo(() => normalizarClaveRuta(pathname, searchParamsStr), [pathname, searchParamsStr]);
   useRestaurarScroll(claveRuta, !cargando && Boolean(ficha), true);
 
+  const indice = useRef<{ id: string; paginas: Promise<string[]> } | null>(null);
   const obtenerPaginas = useCallback(async (): Promise<string[]> => {
     return cargarConCacheAndroid<string[]>(
       `paginas:hitomi:${id}`,
@@ -87,7 +88,7 @@ export default function SerieHitomiPage(props: {
       );
       setFicha(data);
       // Pre-calentar lista de páginas en segundo plano para abrir el lector sin espera
-      void obtenerPaginas().catch(() => {});
+      indice.current = { id, paginas: obtenerPaginas().catch(() => []) };
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error al cargar la galería");
     } finally {
@@ -260,7 +261,12 @@ export default function SerieHitomiPage(props: {
                 fuente="Hitomi.la"
                 serieNombre={tituloLimpio}
                 capituloNombre="Capítulo Completo"
-                obtenerPaginas={obtenerPaginas}
+                obtenerPaginas={async () => {
+                  // Reutilizar el índice autorizado de la ficha sin volver al servidor.
+                  const paginas = indice.current?.id === id ? await indice.current.paginas : [];
+                  if (!paginas.length) throw new Error("Volvé a abrir la ficha para renovar las páginas.");
+                  return paginas;
+                }}
               />
 
               <Link

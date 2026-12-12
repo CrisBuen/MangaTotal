@@ -294,7 +294,7 @@ async function obtenerCapitulosSerieNativo(slug: string, fresco = false): Promis
       }
       const resultados = await Promise.all(lote);
       for (const res of resultados) {
-        if (!res?.data) continue;
+        if (!res?.data?.length) throw new Error("Listado incompleto de Olympus");
         for (const c of res.data) {
           chapters.push({
             id: Number(c.id),
@@ -310,6 +310,9 @@ async function obtenerCapitulosSerieNativo(slug: string, fresco = false): Promis
     }
   }
 
+  if (!Array.isArray(rCaps.data) || (rCaps.meta?.total != null && chapters.length !== Number(rCaps.meta.total))) {
+    throw new Error("Listado incompleto de Olympus");
+  }
   if (capitulosNativosCache.size >= 200) {
     const primero = capitulosNativosCache.keys().next().value;
     if (primero !== undefined) capitulosNativosCache.delete(primero);
@@ -319,7 +322,7 @@ async function obtenerCapitulosSerieNativo(slug: string, fresco = false): Promis
 }
 
 /** Consulta de la ficha y lista completa de capítulos mediante el puente nativo. */
-async function serieNativaDirecta(slug: string, tipo?: string): Promise<{
+async function serieNativaDirecta(slug: string, tipo?: string, fresco = false): Promise<{
   serie: SerieOlympus & {
     summary: string | null;
     genres: string[];
@@ -373,7 +376,7 @@ async function serieNativaDirecta(slug: string, tipo?: string): Promise<{
     rating: typeof d.rating === "number" ? d.rating : null,
   };
 
-  const chapters = await obtenerCapitulosSerieNativo(serie.slug);
+  const chapters = await obtenerCapitulosSerieNativo(serie.slug, fresco);
 
   return { serie, chapters };
 }
@@ -384,20 +387,27 @@ export async function capituloNativoDirecto(
   slug: string,
   tipo: string = "comic",
   nombreCapitulo?: string,
-  precarga = false
+  soloDirecto = false
 ): Promise<CapituloDataOlympus> {
   const slugLimpio = slug.replace(/^(comic|novel)-/, "").trim();
   let slugVigente = slugLimpio;
 
   const pedirPorNombre = async (slugObjetivo: string, numCap: string) => {
     const tipoParam = tipo === "novel" ? "novel" : "comic";
-    const r = await traerJson<Record<string, unknown>>(
-      `${OLYMPUS_WEB}/api/capitulo/${encodeURIComponent(slugObjetivo)}/${encodeURIComponent(numCap)}?type=${tipoParam}`
-    );
+    const url = `${OLYMPUS_WEB}/api/capitulo/${encodeURIComponent(slugObjetivo)}/${encodeURIComponent(numCap)}?type=${tipoParam}`;
+    const r = fuenteNativaDisponible() ? await traerJson<Record<string, unknown>>(url)
+      : await fetch(url, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(25000) })
+          .then(async res => {
+            if (!res.ok) throw new Error("Olympus no permitió la descarga directa.");
+            return res.json() as Promise<Record<string, unknown>>;
+          });
     const d = (r.data ?? r) as Record<string, unknown>;
     const ch = d.chapter as Record<string, unknown> | undefined;
     if (ch && Array.isArray(ch.pages) && ch.pages.length > 0) {
       const rawPages = ch.pages;
+      if (soloDirecto && rawPages.some(p => typeof p !== "string" || !p.startsWith("http"))) {
+        throw new Error("Olympus entregó un capítulo incompleto");
+      }
       const prev = d.prev_chapter as Record<string, unknown> | null;
       const next = d.next_chapter as Record<string, unknown> | null;
       const comic = d.comic as Record<string, unknown> | null;
@@ -415,10 +425,10 @@ export async function capituloNativoDirecto(
     return null;
   };
 
-  // Al anticipar nunca descargar índices completos ni intentar resolver alias.
-  if (precarga) {
+  // Al descargar o anticipar nunca descargar índices completos ni intentar resolver alias.
+  if (soloDirecto) {
     const cap = slugLimpio && nombreCapitulo && await pedirPorNombre(slugLimpio, nombreCapitulo);
-    if (!cap || cap.id !== id || !cap.pages.length) throw new Error("Capítulo no disponible para precarga");
+    if (!cap || cap.id !== id || !cap.pages.length) throw new Error("Olympus no entregó el capítulo solicitado");
     return cap;
   }
 
@@ -510,7 +520,7 @@ export async function pedirCatalogoOlympus(
   if (filtros.tipo) params.set("tipo", filtros.tipo);
 
   const nativo = fuenteNativaDisponible();
-  const directo = nativo && !filtros.q && filtros.orden !== "vistas" && filtros.orden !== "capitulos" &&
+  const directo = nativo && (!filtros.q || (!filtros.estado && !filtros.genero)) && filtros.orden !== "vistas" && filtros.orden !== "capitulos" &&
     (filtros.orden !== "populares" || (!filtros.genero && !filtros.estado && !filtros.tipo));
   if (directo) {
     try {
@@ -539,11 +549,7 @@ export async function pedirCatalogoOlympus(
   throw new Error("No se pudo conectar con el catálogo de Olympus");
 }
 
-/**
- * Consulta de la ficha de una serie con fallback transparente:
- * 1. Intenta la API de MangaTotal en Vercel.
- * 2. Si falla y la app tiene puente nativo, consulta directo a Olympus.
- */
+/** Las apps consultan primero desde el dispositivo. La web respalda las fichas, nunca las descargas. */
 export async function pedirSerieOlympus(
   slug: string,
   fresco = false,
@@ -558,6 +564,13 @@ export async function pedirSerieOlympus(
   };
   chapters: CapituloOlympus[];
 }> {
+  if (fuenteNativaDisponible()) {
+    try {
+      return await serieNativaDirecta(slug, tipo, fresco);
+    } catch (err) {
+      if (signal?.aborted || err instanceof DesafioPendiente) throw err;
+    }
+  }
   try {
     const res = await fetch(
       `/api/externo/olympus/series/${encodeURIComponent(slug)}${fresco ? "?fresco=1" : ""}`,
@@ -572,15 +585,6 @@ export async function pedirSerieOlympus(
     }
   } catch (err) {
     if (signal?.aborted) throw err;
-  }
-
-  if (fuenteNativaDisponible()) {
-    try {
-      return await serieNativaDirecta(slug, tipo);
-    } catch (err) {
-      if (err instanceof DesafioPendiente) throw err;
-      throw err;
-    }
   }
 
   throw new Error("No se pudo cargar la serie de Olympus");

@@ -15,7 +15,7 @@ import { escribirUrlHistorial, normalizarClaveRuta, useEstadoFicha, useRestaurar
 import { BotonDescargaCapitulo } from "@/components/reader/BotonDescargaCapitulo";
 import { BotonMigrar } from "@/components/library/BotonMigrar";
 import { BotonFlotanteLectura } from "@/components/reader/BotonFlotanteLectura";
-import { pedirSerieOlympus } from "@/lib/olympusCliente";
+import { capituloNativoDirecto, pedirSerieOlympus } from "@/lib/olympusCliente";
 import { PortadaExterna } from "@/components/fuentes/PortadaExterna";
 
 const formatoFecha = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short", year: "numeric" });
@@ -284,12 +284,8 @@ export default function SerieOlympusPage(props: { params: Promise<{ slug: string
                   serieNombre={serie.title}
                   capituloNombre={`Capítulo ${c.name}`}
                   obtenerPaginas={async () => {
-                    const res = await fetch(
-                      `/api/externo/olympus/capitulo/${c.id}?slug=${encodeURIComponent(serie.slug || slug)}&cap=${encodeURIComponent(c.name)}&tipo=${serie.type}`
-                    );
-                    if (!res.ok) throw new Error("No se pudieron cargar las páginas");
-                    const data = await res.json();
-                    return data.pages || [];
+                    const cap = await capituloNativoDirecto(c.id, serie.slug || slug, serie.type, c.name, true);
+                    return cap.pages;
                   }}
                 />
               </div>

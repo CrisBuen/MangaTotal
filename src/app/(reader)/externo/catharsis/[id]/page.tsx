@@ -13,7 +13,6 @@ import { useRefrescoSerie } from "@/components/library/useRefrescoSerie";
 import { capituloLeido, estiloCapitulo, paginaCapitulo, useProgresoSerie } from "@/components/library/useProgresoSerie";
 import { CW_NOMBRE, CW_WEB, imagenCw, serieCw, type FichaCw } from "@/lib/catharsis";
 import { normalizarClaveRuta, useEstadoFicha, useRestaurarScroll } from "@/lib/navegacionEstado";
-import { BotonDescargaCapitulo } from "@/components/reader/BotonDescargaCapitulo";
 import { BotonMigrar } from "@/components/library/BotonMigrar";
 import { BotonFlotanteLectura } from "@/components/reader/BotonFlotanteLectura";
 import { cargarConCacheAndroid } from "@/lib/androidCache";
@@ -267,17 +266,6 @@ export default function SerieCwPage(props: { params: Promise<{ id: string }> }) 
                     {c.etiqueta}
                   </Link>
 
-                  <BotonDescargaCapitulo
-                    fuente="Catharsis"
-                    serieNombre={ficha.nombre}
-                    capituloNombre={`Capítulo ${c.etiqueta}`}
-                    className="!h-6 !w-6 scale-90 opacity-70 group-hover:opacity-100"
-                    obtenerPaginas={async () => {
-                      const { paginasCw, imagenCw } = await import("@/lib/catharsis");
-                      const cap = await paginasCw(c.id, false, id);
-                      return cap.paginas.map((p) => imagenCw(p.id));
-                    }}
-                  />
                 </div>
               );
             })}

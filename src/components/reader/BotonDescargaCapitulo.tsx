@@ -79,7 +79,9 @@ export function BotonDescargaCapitulo({
           return;
         }
         setEstado("error");
-        setErrorMensaje(err instanceof Error ? err.message : "Error al descargar");
+        setErrorMensaje(err instanceof TypeError || (err instanceof Error && err.name === "TimeoutError")
+          ? "No se pudo conectar directamente con la fuente. Reintentá o usá la app actualizada."
+          : err instanceof Error ? err.message : "Error al descargar");
         setTimeout(() => {
           setEstado("inactivo");
         }, 5000);
@@ -169,7 +171,7 @@ export function BotonDescargaCapitulo({
       </button>
 
       {estado === "error" && errorMensaje && (
-        <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-red-950/90 border border-red-500/40 px-2 py-0.5 text-[10px] text-red-200 shadow-lg z-20">
+        <span role="alert" className="absolute bottom-full right-0 w-52 max-w-[60vw] whitespace-normal break-words rounded bg-red-950/95 border border-red-500/40 px-2 py-1 text-xs text-red-200 shadow-lg z-20">
           {errorMensaje}
         </span>
       )}

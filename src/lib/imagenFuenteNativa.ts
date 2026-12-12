@@ -67,6 +67,7 @@ export function esImagenNativaSoportada(src: string): boolean {
     if (esIpv4PublicaValida(host)) {
       return u.protocol === "https:" || u.protocol === "http:";
     }
+    if (host === "img.imolbl1.site" || host === "img2.1ikvisim.site") return u.protocol === "https:" && !u.port;
     if (!HOSTS_IMAGEN_PERMITIDOS.test(host)) return false;
     return u.protocol === "https:" || (u.protocol === "http:" && host.endsWith(".hath.network"));
   } catch {
@@ -174,7 +175,7 @@ function avanzar() {
   }
 }
 
-function detectarMimeBinario(bytes: Uint8Array): string | null {
+export function detectarMimeBinario(bytes: Uint8Array): string | null {
   if (bytes.length < 12) return null;
   const firma = String.fromCharCode(...bytes.slice(0, 12));
   if (firma.startsWith("RIFF") && firma.slice(8, 12) === "WEBP") return "image/webp";
@@ -228,7 +229,7 @@ async function descargar(src: string): Promise<Blob> {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err ?? "");
-    if (!ikigai && msg.includes("Imagen de fuente no permitida")) {
+    if (!ikigai && !/^https:\/\/(img\.imolbl1|img2\.1ikvisim)\.site\//.test(urlReal) && msg.includes("Imagen de fuente no permitida")) {
       puenteSoloIkigai = true;
     }
     throw new Error("No se pudo cargar la imagen. Usá la última versión de MangaTotal y reintentá.");

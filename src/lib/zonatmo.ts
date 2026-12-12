@@ -21,7 +21,8 @@ export const TMO_CDN = "https://cdn.zonatmo.to";
 export const TMO_SUBIDAS = `${TMO_WEB}/wp-content/uploads`;
 export const TMO_NOMBRE = "ZonaTMO";
 
-import { traerJson, fuenteAndroidDisponible, fuenteNativaDisponible, DesafioPendiente } from "./fuenteNativa";
+import { jsonDirecto } from "./descargaDirecta";
+import { traerJson, fuenteNativaDisponible, DesafioPendiente } from "./fuenteNativa";
 import { isPlayStoreApp } from "./appVersion";
 
 /** Ahora funciona en cualquier plataforma: el servidor lo intenta primero. */
@@ -40,20 +41,20 @@ interface Respuesta<T> {
   data: T;
 }
 
-/** Pide una ruta: Android directo; web/Windows conservan servidor primero. */
+/** Pide una ruta: las apps van directo y la web usa el servidor. */
 async function pedir<T>(ruta: string, fresco = false): Promise<T> {
-  let errorAndroid: unknown = null;
+  let errorNativo: unknown = null;
 
-  // En Android la conexión del teléfono es el camino corto (igual que
+  // En las apps la conexión del dispositivo es el camino corto (igual que
   // Mihon). Antes se esperaba primero a Vercel y, con 4G débil, el usuario
   // podía pasar muchos segundos mirando una grilla vacía.
-  if (fuenteAndroidDisponible()) {
+  if (fuenteNativaDisponible()) {
     try {
       const cuerpo = await traerJson<Respuesta<T>>(`${TMO_API}${ruta}`);
       return cuerpo.data;
     } catch (err) {
       if (err instanceof DesafioPendiente) throw err;
-      errorAndroid = err;
+      errorNativo = err;
       // El servidor queda como respaldo si justo falla la ruta directa.
     }
   }
@@ -61,7 +62,7 @@ async function pedir<T>(ruta: string, fresco = false): Promise<T> {
   try {
     const qs = `ruta=${encodeURIComponent(ruta)}${fresco ? "&fresco=1" : ""}`;
     const control = new AbortController();
-    const limite = fuenteAndroidDisponible() ? window.setTimeout(() => control.abort(), 5000) : null;
+    const limite = fuenteNativaDisponible() ? window.setTimeout(() => control.abort(), 5000) : null;
     try {
       const res = await fetch(`/api/externo/tmo?${qs}`, {
         cache: fresco ? "no-store" : "default",
@@ -84,7 +85,7 @@ async function pedir<T>(ruta: string, fresco = false): Promise<T> {
     );
   }
 
-  if (errorAndroid) throw errorAndroid;
+  if (errorNativo) throw errorNativo;
 
   const cuerpo = await traerJson<Respuesta<T>>(`${TMO_API}${ruta}`);
   return cuerpo.data;
@@ -453,7 +454,7 @@ interface CapituloDetalleApi {
 export async function capituloTmo(slugSerie: string, slugCapitulo: string, soloDirecto = false) {
   const ruta = `/single/manga/${slugSerie}/${slugCapitulo}`;
   const data = soloDirecto
-    ? (await traerJson<Respuesta<CapituloDetalleApi>>(`${TMO_API}${ruta}`)).data
+    ? (await jsonDirecto<Respuesta<CapituloDetalleApi>>(`${TMO_API}${ruta}`)).data
     : await pedir<CapituloDetalleApi>(ruta);
   if (!permitidaEnEstaEdicion(data.manga)) {
     throw new Error("Este contenido no está disponible en la edición de Google Play");
@@ -464,7 +465,7 @@ export async function capituloTmo(slugSerie: string, slugCapitulo: string, soloD
     .slice()
     .sort((a, b) => a.page_number - b.page_number)
     .map((img) => `${TMO_CDN}/manga/${c.jit}/${img.image_url}`);
-  if (soloDirecto && (!c.jit || !paginas.length)) throw new Error("Capítulo no disponible para precarga");
+  if (soloDirecto && (!c.jit || !paginas.length)) throw new Error("Capítulo no disponible directamente");
 
   return {
     id: slugCapitulo,

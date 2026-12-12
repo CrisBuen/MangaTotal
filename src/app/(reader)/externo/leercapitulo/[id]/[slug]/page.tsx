@@ -231,7 +231,7 @@ export default function SerieLcPage(props: {
                   capituloNombre={`Capítulo ${c.numero ?? c.id}`}
                   obtenerPaginas={async () => {
                     const num = c.numero ?? c.id;
-                    const cap = await paginasLc(ficha.id, ficha.slug, num);
+                    const cap = await paginasLc(ficha.id, ficha.slug, num, true);
                     return cap.paginas || [];
                   }}
                 />

@@ -225,7 +225,7 @@ export default function SerieTmoPage(props: {
                   serieNombre={ficha.title}
                   capituloNombre={`Capítulo ${c.numero ?? c.id}`}
                   obtenerPaginas={async () => {
-                    const cap = await capituloTmo(ficha.slug, c.id);
+                    const cap = await capituloTmo(ficha.slug, c.id, true);
                     return cap.paginas || [];
                   }}
                 />

@@ -194,7 +194,8 @@ export async function pedirCatalogoEhentai(
 export async function pedirFichaEhentai(
   gid: string,
   token: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  soloDirecto = false
 ): Promise<FichaEhentai> {
   if (isPlayStoreApp()) {
     throw new Error("Fuente no disponible en esta edición");
@@ -226,6 +227,7 @@ export async function pedirFichaEhentai(
     }
   }
 
+  if (soloDirecto) throw new Error("Descarga directa no disponible en esta versión de la app.");
   const res = await fetch(`/api/externo/ehentai/${gid}/${token}`, { signal });
   if (!res.ok) {
     if (res.status === 403) {
@@ -247,13 +249,14 @@ export async function pedirFichaEhentai(
 export async function pedirPaginasEhentai(
   gid: string,
   token: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  soloDirecto = false
 ): Promise<string[]> {
   if (isPlayStoreApp()) {
     throw new Error("Fuente no disponible en esta edición");
   }
 
-  const clave = `${gid}:${token}`;
+  const clave = `${gid}:${token}:${soloDirecto}`;
   const guardada = paginasClienteCache.get(clave);
   if (guardada && guardada.vence > Date.now()) {
     return guardada.data;
@@ -262,7 +265,7 @@ export async function pedirPaginasEhentai(
   if (puedeUsarPuenteEh()) {
     try {
       const [ficha, htmlP0] = await Promise.all([
-        pedirFichaEhentai(gid, token, signal),
+        pedirFichaEhentai(gid, token, signal, soloDirecto),
         traerTexto(`${EHENTAI_WEB}/g/${gid}/${token}/?p=0`),
       ]);
 
@@ -306,6 +309,7 @@ export async function pedirPaginasEhentai(
       }
 
       const linksValidos = viewerLinks.filter(Boolean);
+      if (soloDirecto && linksValidos.length !== totalPaginas) throw new Error("Índice incompleto");
       if (linksValidos.length > 0) {
         // Pre-resolver las primeras 4 páginas para apertura instantánea en el lector,
         // dejando el resto en `https://e-hentai.org/s/...` para que el puente nativo de
@@ -334,6 +338,7 @@ export async function pedirPaginasEhentai(
     }
   }
 
+  if (soloDirecto) throw new Error("Descarga directa no disponible en esta versión de la app.");
   const res = await fetch(`/api/externo/ehentai/${gid}/${token}/paginas`, { signal });
   if (!res.ok) {
     throw new Error("No se pudieron cargar las páginas de la galería");

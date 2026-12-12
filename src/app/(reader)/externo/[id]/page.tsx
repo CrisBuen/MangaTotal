@@ -1,4 +1,5 @@
 "use client";
+import { descargarPaginasMd } from "@/lib/descargaDirecta";
 
 import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
 
@@ -346,12 +347,7 @@ export default function ExternalSeriePage(props: { params: Promise<{ id: string 
                       fuente="MangaDex"
                       serieNombre={series.title}
                       capituloNombre={label}
-                      obtenerPaginas={async () => {
-                        const res = await fetch(`/api/externo/capitulos/${c.id}`);
-                        if (!res.ok) throw new Error("No se pudieron cargar las páginas");
-                        const data = await res.json();
-                        return (data.pages || []).map((p: { url: string }) => p.url);
-                      }}
+                      obtenerPaginas={() => descargarPaginasMd(c.id, c.external_url)}
                     />
                   </div>
 

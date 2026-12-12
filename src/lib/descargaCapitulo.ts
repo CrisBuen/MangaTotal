@@ -1,6 +1,8 @@
 import JSZip from "jszip";
 import {
   cargarImagenNativa,
+  detectarMimeBinario,
+  extraerUrlSubyacente,
   esImagenNativaSoportada,
   tienePuenteImagenNativo,
 } from "@/lib/imagenFuenteNativa";
@@ -66,86 +68,46 @@ function extensionDesdeBlob(blob: Blob, url: string): string {
   return "jpg";
 }
 
-/** Dominios cuyos CDN exigen Referer propio y bloquean fetch CORS directo desde el navegador. */
-const REQUIERE_PROXY_REFERER =
-  /gold-usergeneratedcontent\.net|hitomi\.la|e-hentai\.org|exhentai\.org|hath\.network|leercapitulo|zonatmo|visortmo|tumangaonline|ikigai/i;
-
-/**
- * Descarga una imagen en su calidad máxima FullHD original con reintentos automáticos.
- * Primero intenta descarga directa del CDN original (si soporta CORS sin Referer);
- * si requiere Referer o falla por CORS, recurre a /api/externo/imagen que retransmite
- * el flujo binario idéntico sin comprimir.
- */
-export async function descargarBlobOriginal(url: string, signal?: AbortSignal): Promise<Blob> {
-  // Catharsis llega barajada: se descifra en el dispositivo, igual que en el lector
-  if (url.startsWith("/api/externo/catharsis?accion=imagen")) {
-    const { cargarPaginaCw } = await import("./catharsis");
-    return cargarPaginaCw(url, signal);
+/** La descarga y sus reintentos se mantienen en el dispositivo. */
+export async function descargarBlobOriginal(src: string, signal?: AbortSignal): Promise<Blob> {
+  const url = extraerUrlSubyacente(src);
+  if (extraerUrlSubyacente(url) !== url || !esImagenNativaSoportada(url) || new URL(url).origin === window.location.origin) {
+    throw new Error("La fuente no ofreció una imagen directa compatible.");
   }
-  let ultimoError: unknown = null;
-  const usarProxyDirecto =
-    url.startsWith("/api/externo/imagen") || REQUIERE_PROXY_REFERER.test(url);
-
+  const nativa = tienePuenteImagenNativo();
   for (let intento = 0; intento < 3; intento++) {
     if (signal?.aborted) throw new Error("Descarga cancelada");
-    const ctrlIntento = new AbortController();
-    const timer = setTimeout(() => ctrlIntento.abort(), 25_000);
-    const onAbortExterno = () => ctrlIntento.abort();
-    signal?.addEventListener("abort", onAbortExterno, { once: true });
-
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    const cancelar = () => ctrl.abort();
+    signal?.addEventListener("abort", cancelar, { once: true });
     try {
-      // 1. En Android y Windows PC, priorizar descarga directa del CDN por el puente nativo (0 bytes en Vercel)
-      if (tienePuenteImagenNativo() && esImagenNativaSoportada(url)) {
+      if (nativa) {
         try {
-          const blobNativo = await cargarImagenNativa(url, {
-            signal: ctrlIntento.signal,
-            prioridad: 1,
-          });
-          if (blobNativo.size > 200) return blobNativo;
+          return await cargarImagenNativa(url, { signal: ctrl.signal, prioridad: 1 });
         } catch {
-          // Respaldo transparente a los canales siguientes si el binario nativo aún no está actualizado
+          // Una versión anterior de la app puede carecer del dominio nuevo.
+          // Solo se permite probar el mismo CDN, nunca el proxy de la web.
+          if (ctrl.signal.aborted || intento > 0) throw new Error("Falló la conexión directa");
         }
       }
-
-      // 2. Intento directo del cliente solo si el CDN no bloquea por Referer/CORS
-      if (intento === 0 && !usarProxyDirecto) {
-        try {
-          const resDirecta = await fetch(url, {
-            mode: "cors",
-            signal: ctrlIntento.signal,
-          });
-          if (resDirecta.ok) {
-            const blob = await resDirecta.blob();
-            if (blob.size > 1000) return blob;
-          }
-        } catch {
-          // Bloqueado por CORS o referer: usar canal de streaming proxy
-        }
+      const respuesta = await fetch(url, {
+        credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal: ctrl.signal,
+      });
+      if (respuesta.ok) {
+        const blob = await respuesta.blob();
+        const tipo = detectarMimeBinario(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
+        if (tipo) return blob.slice(0, blob.size, tipo);
       }
-
-      // 3. Canal de streaming idéntico de respaldo (sin compresión ni paso por almacenamiento R2)
-      const proxyUrl =
-        url.startsWith("/api/externo/imagen") || url.startsWith("/api/externo/catharsis")
-          ? url
-          : `/api/externo/imagen?u=${encodeURIComponent(url)}`;
-      const resProxy = await fetch(proxyUrl, { signal: ctrlIntento.signal });
-      if (resProxy.ok) {
-        const blob = await resProxy.blob();
-        if (blob.size > 200) return blob;
-      }
-      ultimoError = new Error(`Error al descargar página (${resProxy.status})`);
-    } catch (err) {
-      ultimoError = err;
+    } catch {
+      if (signal?.aborted) throw new Error("Descarga cancelada");
     } finally {
       clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbortExterno);
+      signal?.removeEventListener("abort", cancelar);
     }
-
-    if (signal?.aborted) throw new Error("Descarga cancelada");
-    await new Promise((r) => setTimeout(r, 500 * (intento + 1)));
+    if (intento < 2) await new Promise(r => setTimeout(r, 500 * (intento + 1)));
   }
-
-  throw ultimoError instanceof Error ? ultimoError : new Error("No se pudo descargar la página");
+  throw new Error("Descarga directa no disponible. Probá con la app actualizada.");
 }
 
 export interface ProgresoDescarga {
@@ -500,12 +462,13 @@ async function guardarConAndroid(
           dataBase64: await blobABase64(blob),
         }))
       );
-      await plugin.guardarCapitulo({
+      const resultado = await plugin.guardarCapitulo({
         fuente: fuenteLimpia,
         serie: serieLimpia,
         capitulo: capituloLimpio,
         archivos: loteB64,
       });
+      if (!resultado.ok || resultado.guardados !== loteB64.length) return false;
 
       onProgreso?.({
         fase: "guardando",
@@ -728,8 +691,11 @@ export async function descargarCapituloLocal(opciones: {
     }
   }
 
-  const trabajadores = Array.from({ length: Math.min(CONCURRENCIA, total) }, () => trabajador());
-  await Promise.all(trabajadores);
+  // Si falla una página, detener el resto antes de permitir otro intento.
+  const resultados = await Promise.allSettled(Array.from({ length: Math.min(CONCURRENCIA, total) }, () =>
+    trabajador().catch(error => { cursor = total; throw error; })
+  ));
+  for (const resultado of resultados) if (resultado.status === "rejected") throw resultado.reason;
 
   if (signal?.aborted) throw new Error("Descarga cancelada");
 
@@ -788,7 +754,13 @@ export async function descargarCapituloLocal(opciones: {
 
     // 3. Fallback universal (móvil web, Firefox, Safari): descarga como archivo ZIP estructurado
     if (!guardado) {
-      await guardarComoZip(fuente, serie, capitulo, archivos.filter(Boolean), onProgreso);
+      // Las páginas ya escritas no se retienen en memoria. Un ZIP con solo
+      // las pendientes dejaría el capítulo marcado como completo por error.
+      const pendientes = archivos.filter(Boolean);
+      if (pendientes.length !== total) {
+        throw new Error("Guardado incompleto. Revisá el espacio y los permisos de la carpeta y reintentá.");
+      }
+      await guardarComoZip(fuente, serie, capitulo, pendientes, onProgreso);
     }
   }
 

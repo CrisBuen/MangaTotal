@@ -15,7 +15,6 @@ export const LC_NOMBRE = "LeerCapítulo";
 
 import {
   traerDocumento,
-  fuenteAndroidDisponible,
   fuenteNativaDisponible,
   DesafioPendiente,
 } from "./fuenteNativa";
@@ -40,25 +39,25 @@ export function lcDisponible(): boolean {
   return LC_HABILITADA;
 }
 
-/** Pide una página: Android directo; web/Windows conservan servidor primero. */
+/** Pide una página: las apps van directo y la web usa el servidor. */
 async function pedir(ruta: string, fresco = false): Promise<Document> {
   if (!LC_HABILITADA) {
     throw new Error("LeerCapítulo está fuera de servicio por ahora.");
   }
 
-  let errorAndroid: unknown = null;
+  let errorNativo: unknown = null;
 
-  // En Android se consulta primero desde el teléfono. El recorrido anterior
+  // En las apps se consulta primero desde el dispositivo. El recorrido anterior
   // esperaba a que fallara el servidor antes de usar el puente y era muy
   // costoso con señal móvil débil.
-  if (fuenteAndroidDisponible()) {
+  if (fuenteNativaDisponible()) {
     try {
       return await traerDocumento(`${LC_WEB}${ruta}`);
     } catch (err) {
       // La casilla se resuelve en el dispositivo; esperar a Vercel solo
       // retrasa el aviso y puede terminar mostrando una ficha vacía.
       if (err instanceof DesafioPendiente) throw err;
-      errorAndroid = err;
+      errorNativo = err;
     }
   }
 
@@ -66,7 +65,7 @@ async function pedir(ruta: string, fresco = false): Promise<Document> {
   try {
     const qs = `ruta=${encodeURIComponent(ruta)}${fresco ? "&fresco=1" : ""}`;
     const control = new AbortController();
-    const limite = fuenteAndroidDisponible() ? window.setTimeout(() => control.abort(), 5000) : null;
+    const limite = fuenteNativaDisponible() ? window.setTimeout(() => control.abort(), 5000) : null;
     try {
       const res = await fetch(`/api/externo/leercapitulo?${qs}`, {
         cache: fresco ? "no-store" : "default",
@@ -89,7 +88,7 @@ async function pedir(ruta: string, fresco = false): Promise<Document> {
         "LeerCapítulo no está respondiendo en este momento. Probá de nuevo en un rato, o desde la app de Android o Windows."
       );
     }
-    if (errorAndroid) throw errorAndroid;
+    if (errorNativo) throw errorNativo;
     return traerDocumento(`${LC_WEB}${ruta}`);
   }
 
@@ -340,7 +339,7 @@ export interface PaginasLc {
  * El decodificador reconstruye el orden desde el meta de la misma respuesta.
  * Las apps lo hacen en el dispositivo; la web conserva el puente servidor.
  */
-export async function paginasLc(id: string, slug: string, numero: string): Promise<PaginasLc> {
+export async function paginasLc(id: string, slug: string, numero: string, soloDirecto = false): Promise<PaginasLc> {
   const ruta = `/leer/${id}/${slug}/${numero}/`;
   // URLs efímeras y clave salen de UNA respuesta, por la conexión que
   // pedirá las imágenes. No se mezclan dos barajados.
@@ -356,6 +355,11 @@ export async function paginasLc(id: string, slug: string, numero: string): Promi
       anterior: indice >= 0 ? numeros[indice + 1] ?? null : null,
       siguiente: indice > 0 ? numeros[indice - 1] : null,
       url_original: urlCapituloLc(id, slug, numero) };
+  }
+  if (soloDirecto) {
+    const r = await fetch(LC_WEB + ruta, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(25000) });
+    if (!r.ok) throw new Error("LeerCapítulo no permitió la descarga directa.");
+    return { paginas: paginasDelHtml(await r.text()), numero, anterior: null, siguiente: null, url_original: LC_WEB + ruta };
   }
   const res = await fetch(
     `/api/externo/leercapitulo?accion=capitulo&ruta=${encodeURIComponent(ruta)}`,
