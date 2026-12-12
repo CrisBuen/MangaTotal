@@ -1,15 +1,13 @@
 {
-  "versionCode": 18,
-  "versionName": "1.17",
-  "date": "2026-11-05",
+  "versionCode": 19,
+  "versionName": "1.18.0",
+  "date": "2026-12-12",
   "installerUrl": "/descargas/MangaTotal-windows-setup.exe",
-  "sha256": "E9C5573DB0DF5E7A5F8A2D60503703B3DE782F220937520481C6901E1141F98A",
+  "sha256": "4B0A708B0E383BFD59E908A8CFAC9EEF71B5E78CFC26C7FCBD6646FCFD521A79",
   "sizeMb": 2.6,
   "changes": [
-    "Restauración e integración completa de Catharsis World v3 con soporte directo nativo para su nueva API REST y desbarajado acelerado por hardware",
-    "Puente nativo directo para el catálogo, fichas, capítulos y páginas de Catharsis v3 en Windows sin intermediarios web",
-    "Compatibilidad retroactiva total con las series y capítulos guardados de Catharsis en biblioteca",
-    "Conexión directa al CDN de las fuentes desde el puente nativo de Windows (páginas, portadas y descargas de capítulos sin pasar por servidores intermedios)",
-    "Descarga local de capítulos en calidad original FullHD organizada automáticamente por carpetas"
+    "Descargas de capítulos desde las fuentes compatibles en calidad original, sin pasar las imágenes por MangaTotal.",
+    "Compatibilidad con los nuevos servidores de imágenes de Olympus y con la descarga directa de MangaDex.",
+    "Aviso si el guardado del capítulo queda incompleto."
   ]
 }

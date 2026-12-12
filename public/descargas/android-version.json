@@ -1,16 +1,14 @@
 {
-  "versionCode": 33,
-  "versionName": "1.9.20",
-  "date": "2026-11-05",
+  "versionCode": 34,
+  "versionName": "1.9.21",
+  "date": "2026-12-12",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "78A2DBB8D713270B29AEBE556DACFE11705850A322872C4296691A139014EE8F",
+  "sha256": "594C46B28B0F5A24C923915DEAEA90974B38970DA3498EC98CB3C8F98777E122",
   "sizeMb": 4.1,
   "changes": [
-    "Restauración e integración completa de Catharsis World v3 con soporte directo nativo para su nueva API REST y desbarajado acelerado por hardware",
-    "Puente nativo directo para el catálogo, fichas, capítulos y páginas de Catharsis v3 en Android sin intermediarios web",
-    "Compatibilidad retroactiva total con las series y capítulos guardados de Catharsis en biblioteca",
-    "Conexión directa al CDN de las fuentes desde el puente nativo en Android (páginas, portadas y descargas sin intermediarios web)",
-    "Descargas nativas de capítulos en Android con respaldo automático"
+    "Descargas de capítulos desde las fuentes compatibles en calidad original, sin pasar las imágenes por MangaTotal.",
+    "Compatibilidad con los nuevos servidores de imágenes de Olympus y con la descarga directa de MangaDex.",
+    "Aviso si el guardado del capítulo queda incompleto."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"
 }
