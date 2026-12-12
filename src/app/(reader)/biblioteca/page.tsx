@@ -782,7 +782,7 @@ export default function BibliotecaPage() {
           ) : (
             <>
               {/* Continuar leyendo arriba de la colección para acceso rápido sin scroll infinito */}
-              {loggedIn && (filter === "normal" || filter === "adult") && hayQueContinuar && (
+              {loggedIn && hayQueContinuar && (
                 <section data-od-id="continue-reading" className="mb-6">
                       <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
                         <div>

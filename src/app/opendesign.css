@@ -373,8 +373,17 @@ h1,h2,h3 { font-weight: 900; letter-spacing: -.01em; }
   .od-hero-arrow, .od-rail-arrow, .od-hero-poster-container { display: none; }
   .od-art-credit { bottom: auto; top: 12px; z-index: 4; }
   [data-od-id="library-controls"] { display: grid; grid-template-columns: minmax(0,1fr) auto; }
-  [data-od-id="library-controls"] > [role="tablist"] { grid-column: 1/-1; scrollbar-width: none; }
-  [data-od-id="library-controls"] [role="tab"] { flex-grow: 1; padding-inline: 10px; }
+  [data-od-id="library-page"] > .od-tabs,
+  [data-od-id="library-controls"] > [role="tablist"] {
+    overflow: visible;
+    flex-wrap: wrap;
+  }
+  [data-od-id="library-controls"] > [role="tablist"] { grid-column: 1/-1; gap: 2px; }
+  [data-od-id="library-controls"] [role="tab"] {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding-inline: clamp(3px, 3vw - 7px, 10px);
+  }
   [data-od-id="library-page"] > * + * { margin-top: 16px; }
   /* Ocultar barras de pestañas superiores en celular (se sustituyen por la barra inferior nativa) */
   .od-reading-navigation,
