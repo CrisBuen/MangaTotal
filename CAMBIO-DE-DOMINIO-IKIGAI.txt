@@ -5,6 +5,16 @@
 Integrada con su permiso. Su nombre y un enlace a su sitio aparecen en cada
 serie y en cada capítulo.
 
+15/12/2026: el índice Qwik de búsqueda rechazaba el POST sin Origin (403).
+El aviso de verificación era un diagnóstico incorrecto del puente. Windows
+1.19.0 y Android 1.9.22 consultan el índice público en /series/?qfunc=...
+sin cookies de sesión y con el origen de la ficha del buscador. Verificado
+con «gemela». El visor ahora entrega las páginas desde img3.1ikvisim.site,
+distinto del servidor de portadas img2.1ikvisim.site. Los tres validadores
+(TypeScript, Java y Rust) deben reconocer el host exacto. Requiere actualizar
+las apps y desplegar la web. Prueba con IKIGAI_LIVE=1 en
+scripts/qa-ikigai-estabilidad.cjs y scripts/qa-ikigai-lector-real.cjs.
+
 09/12/2026: el catálogo y la ficha de «El Más Joven Esconde Muchas cosas»
 sirven sus carátulas desde img2.1ikvisim.site. Biblioteca y Fuentes recuperan
 la imagen desde la primera página de la ficha cuando la obra guardada no

@@ -10,7 +10,7 @@ export function esImagenIkigai(src: string): boolean {
       !u.search &&
       !u.hash &&
       src.length <= 4096 &&
-      ["image2.ikigaimangas.cloud", "image3.ikigaimangas.cloud"].includes(u.hostname) &&
+      ["image2.ikigaimangas.cloud", "image3.ikigaimangas.cloud", "img3.1ikvisim.site"].includes(u.hostname) &&
       /\.(webp|png|jpe?g|gif)$/i.test(u.pathname)
     );
   } catch {

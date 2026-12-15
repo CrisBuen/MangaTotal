@@ -11,7 +11,7 @@
     "backgroundColor": "#0a0a0f",
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false,
-    "appendUserAgent": "MangaTotalApp/34 MangaTotalChannel/local"
+    "appendUserAgent": "MangaTotalApp/35 MangaTotalChannel/local"
   },
   "plugins": {
     "StatusBar": {

@@ -19,10 +19,23 @@ ${(siguiente ? [Math.min(3, pagina + 1)] : [1, 2, 3]).map(n => `<a href="/series
   const browser = await chromium.launch({ executablePath: process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true });
   try {
     const page = await browser.newPage();
-    await page.exposeFunction("textoFuente", async url => {
+    await page.exposeFunction("textoFuente", async (url, body, qrl) => {
       const allowed = new URL(url);
       assert.equal(allowed.origin, "https://visualikigai.cmpunjabrashancard.pk");
-      const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (body) {
+        assert.match(qrl, /^[A-Za-z0-9_-]{1,128}$/);
+        assert.equal(url, allowed.origin + "/series/?qfunc=" + qrl);
+      }
+      const r = await fetch(url, {
+        signal: AbortSignal.timeout(30000),
+        ...(body ? {
+          method: "POST", body, redirect: "error",
+          headers: {
+            Origin: allowed.origin, Referer: allowed.origin + "/series/",
+            "Content-Type": "application/qwik-json", "X-QRL": qrl,
+          },
+        } : {}),
+      });
       assert.equal(r.status, 200);
       const html = await r.text();
       if (allowed.pathname.startsWith("/capitulo/")) console.log("Visor real:", r.url, html.match(/<title>(.*?)<\/title>/s)?.[1], "bytes:", html.length, "q:key:", (html.match(/q:key/g) || []).length);
@@ -32,7 +45,7 @@ ${(siguiente ? [Math.min(3, pagina + 1)] : [1, 2, 3]).map(n => `<a href="/series
       let play = false, actual = paginas, consultas = [], parciales = [];
       const exports = {};
       const require = nombre => {
-        if (nombre === "./fuenteNativa") return { traerDocumento: async url => {
+        if (nombre === "./fuenteNativa") return { traerTexto: window.textoFuente, enviarJsonNativo: window.textoFuente, traerDocumento: async url => {
           consultas.push(url);
           const html = actual ? actual[Number(new URL(url).searchParams.get("pagina") || 1) - 1] : await window.textoFuente(url);
           await new Promise(r => setTimeout(r, 5));
@@ -57,6 +70,9 @@ ${(siguiente ? [Math.min(3, pagina + 1)] : [1, 2, 3]).map(n => `<a href="/series
       let real;
       if (live) {
         actual = null; consultas = []; play = true;
+        const busqueda = await exports.catalogoIkigai(1, { q: "gemela" });
+        if (!busqueda.series.length) throw new Error("Sin coincidencias para gemela");
+        console.log("Resultados de Ikigai:", busqueda.series.length);
         const inicio = performance.now();
         let primera = 0;
         const obra = await exports.serieIkigai("ya-puedo-llorar", true, () => { primera = performance.now() - inicio; });

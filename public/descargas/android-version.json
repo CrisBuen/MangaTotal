@@ -1,14 +1,13 @@
 {
-  "versionCode": 34,
-  "versionName": "1.9.21",
-  "date": "2026-12-12",
+  "versionCode": 35,
+  "versionName": "1.9.22",
+  "date": "2026-12-15",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "594C46B28B0F5A24C923915DEAEA90974B38970DA3498EC98CB3C8F98777E122",
-  "sizeMb": 4.1,
+  "sha256": "833EBD8A8E2FE08E84F6A46A64EAC61DD340FEA6BC4000A073C3D5C3F27BAE9E",
+  "sizeMb": 4.2,
   "changes": [
-    "Descargas de capítulos desde las fuentes compatibles en calidad original, sin pasar las imágenes por MangaTotal.",
-    "Compatibilidad con los nuevos servidores de imágenes de Olympus y con la descarga directa de MangaDex.",
-    "Aviso si el guardado del capítulo queda incompleto."
+    "Corrección del aviso de verificación al buscar series en Ikigai.",
+    "Compatibilidad con el nuevo servidor de páginas de Ikigai para leer y descargar capítulos."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"
 }

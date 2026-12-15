@@ -165,6 +165,11 @@ test("Qwik toma la lista ordenada del capítulo exacto, no portadas ni anuncios 
   const objs = [{ id: "1", pages: "2" }, "\u0018" + id, ["3", "4"], url, url.replace("01.webp", "02.webp"), "https://evil.example/01.webp"];
   assert.deepEqual([...paginasDelEstadoIkigai(JSON.stringify({ objs }), id)], [url, url.replace("01.webp", "02.webp")]);
   assert.equal(paginasDelEstadoIkigai(JSON.stringify({ objs }), "otro").length, 0);
+  objs[3] = url.replace("image3.ikigaimangas.cloud", "img3.1ikvisim.site");
+  assert.equal(paginasDelEstadoIkigai(JSON.stringify({ objs }), id)[0], objs[3]);
+  objs[3] = objs[3].replace("img3.", "otro.img3.");
+  assert.equal(paginasDelEstadoIkigai(JSON.stringify({ objs }), id).length, 0);
+  objs[3] = url;
   objs[2] = ["3", "5"];
   assert.equal(paginasDelEstadoIkigai(JSON.stringify({ objs }), id).length, 0);
   assert.equal(paginasDelEstadoIkigai('{"objs":[]}', id).length, 0);

@@ -43,6 +43,7 @@ import {
   ikigaiDisponible,
   type SerieIkigai,
 } from "@/lib/ikigai";
+import { AvisoFuente } from "@/components/fuentes/AvisoFuente";
 import { catalogoCw, imagenCw, type OrdenCw, type SerieCw } from "@/lib/catharsis";
 import {
   LC_HABILITADA,
@@ -653,6 +654,7 @@ export default function ExplorarPage() {
   }, [cargarTmo, search, fuente, lecturaActiva, nuevaSolicitud, cancelarSolicitud]);
 
   const [iki, setIki] = useState<SerieIkigai[] | null>(null);
+  const [errorIki, setErrorIki] = useState<Error | null>(null);
   const [ikiPage, setIkiPage] = useState(1);
   const [ikiMas, setIkiMas] = useState(false);
 
@@ -684,9 +686,10 @@ export default function ExplorarPage() {
       setIkiMas(r.hayMas);
     } catch (err) {
       if (!solicitudVigente("ikigai", solicitud)) return;
-      setError(true);
-      setErrorDetalle(err instanceof Error ? err.message : null);
-      setIki([]);
+      // Conservar el tipo de error para poder abrir la verificación nativa.
+      setErrorIki(err instanceof Error ? err : new Error("No se pudo consultar Ikigai"));
+      setIki(null);
+      setIkiMas(false);
     } finally {
       if (!solicitudVigente("ikigai", solicitud)) return;
       pedirFresco.current = false;
@@ -698,6 +701,7 @@ export default function ExplorarPage() {
     if (!lecturaActiva || fuente !== "ikigai") return;
     const solicitud = nuevaSolicitud("ikigai");
     if (!pedirFresco.current) setIki(null);
+    setErrorIki(null);
     const t = setTimeout(() => void cargarIki(solicitud), search ? 400 : 0);
     return () => {
       clearTimeout(t);
@@ -2230,7 +2234,7 @@ export default function ExplorarPage() {
         </Surface>
       )}
 
-      {error && (
+      {error && fuente !== "ikigai" && (
         <Surface className="p-6 text-center text-sm text-subtle">
           {errorDetalle ?? "No se pudo conectar con el catálogo externo. Intentá de nuevo en un momento."}
         </Surface>
@@ -2831,7 +2835,9 @@ export default function ExplorarPage() {
       )}
 
       {fuente === "ikigai" && (
-        iki === null ? (
+        errorIki ? (
+          <AvisoFuente error={errorIki} onReintentar={refrescar} />
+        ) : iki === null ? (
           <p className="py-16 text-center font-mono text-[13px] tracking-[0.08em] text-subtle">
             Cargando catálogo de Ikigai...
           </p>

@@ -1,13 +1,12 @@
 {
-  "versionCode": 19,
-  "versionName": "1.18.0",
-  "date": "2026-12-12",
+  "versionCode": 20,
+  "versionName": "1.19.0",
+  "date": "2026-12-15",
   "installerUrl": "/descargas/MangaTotal-windows-setup.exe",
-  "sha256": "4B0A708B0E383BFD59E908A8CFAC9EEF71B5E78CFC26C7FCBD6646FCFD521A79",
-  "sizeMb": 2.6,
+  "sha256": "EC187E145E4A31B0A44D10F2022A996E1943A96D1052F767853F22731D7A570A",
+  "sizeMb": 2.7,
   "changes": [
-    "Descargas de capítulos desde las fuentes compatibles en calidad original, sin pasar las imágenes por MangaTotal.",
-    "Compatibilidad con los nuevos servidores de imágenes de Olympus y con la descarga directa de MangaDex.",
-    "Aviso si el guardado del capítulo queda incompleto."
+    "Corrección del aviso de verificación al buscar series en Ikigai.",
+    "Compatibilidad con el nuevo servidor de páginas de Ikigai para leer y descargar capítulos."
   ]
 }

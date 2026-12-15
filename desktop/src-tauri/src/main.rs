@@ -55,11 +55,13 @@ const DOMINIOS_IMAGEN_FUENTES: &[&str] = &[
     "ikigaimangas.com",
 ];
 
+const CDN_IKIGAI: &[&str] = &["image2.ikigaimangas.cloud", "image3.ikigaimangas.cloud", "img3.1ikvisim.site"];
+
 fn validar_imagen_ikigai(valor: &str) -> Result<url::Url, String> {
     let u = validar_url_fuente(valor)?;
     let host = u.host_str().unwrap_or_default();
     let extension = u.path().rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
-    if valor.len() > 4096 || !["image2.ikigaimangas.cloud", "image3.ikigaimangas.cloud"].contains(&host)
+    if valor.len() > 4096 || !CDN_IKIGAI.contains(&host)
         || u.query().is_some() || u.fragment().is_some()
         || !["webp", "png", "jpg", "jpeg", "gif"].contains(&extension.as_str()) {
         return Err("Imagen de fuente no permitida".into());
@@ -76,7 +78,7 @@ fn validar_imagen_fuente(valor: &str) -> Result<url::Url, String> {
         return Err("Imagen de fuente no permitida".into());
     }
     let host = u.host_str().unwrap_or_default().to_ascii_lowercase();
-    if host == "image2.ikigaimangas.cloud" || host == "image3.ikigaimangas.cloud" {
+    if CDN_IKIGAI.contains(&host.as_str()) {
         return validar_imagen_ikigai(valor);
     }
     if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
@@ -137,7 +139,7 @@ fn extraer_img_visor_ehentai(html: &str) -> Option<String> {
 async fn traer_imagen(url: String) -> Result<tauri::ipc::Response, String> {
     let mut destino = validar_imagen_fuente(&url)?;
     let host_inicial = destino.host_str().unwrap_or_default().to_ascii_lowercase();
-    let es_ikigai = host_inicial == "image2.ikigaimangas.cloud" || host_inicial == "image3.ikigaimangas.cloud";
+    let es_ikigai = CDN_IKIGAI.contains(&host_inicial.as_str());
     let http = cliente_sin_redirecciones(UA_NAVEGADOR)?;
     let maximo = 20 * 1024 * 1024;
 
@@ -273,7 +275,7 @@ const DOMINIOS_FUENTES: &[&str] = &[
 fn validar_url_fuente(valor: &str) -> Result<url::Url, String> {
     let destino = url::Url::parse(valor).map_err(|e| e.to_string())?;
     let host = destino.host_str().unwrap_or_default();
-    let host_permitido = host == "api.mangadex.org" || DOMINIOS_FUENTES
+    let host_permitido = host == "api.mangadex.org" || CDN_IKIGAI.contains(&host) || DOMINIOS_FUENTES
         .iter()
         .any(|p| host == *p || host.ends_with(&format!(".{p}")));
     let segura = destino.scheme() == "https"
@@ -392,7 +394,10 @@ async fn enviar_json(
             || host.ends_with(".catharsisworld.com")
             || host == "catharsisfood.com"
             || host.ends_with(".catharsisfood.com"));
+    // Solo el índice público de Ikigai usa Qwik, sin sesión del usuario.
+    const IKIGAI: &str = "https://visualikigai.cmpunjabrashancard.pk";
     let qrl_valido = !qrl.is_empty()
+        && destino.as_str() == format!("{IKIGAI}/series/?qfunc={qrl}")
         && qrl.len() <= 128
         && qrl
             .chars()
@@ -432,17 +437,22 @@ async fn enviar_json(
         http.post(destino)
             .header("Accept-Language", "es-ES,es;q=0.9")
             .header("Content-Type", "application/qwik-json")
+            .header("Origin", IKIGAI)
+            .header("Referer", format!("{IKIGAI}/series/"))
             .header("Accept", "application/json, application/qwik-json, text/plain")
             .header("X-QRL", qrl)
             .body(body)
     };
-    if let Some(cookie) = permiso {
+    if let Some(cookie) = permiso.filter(|_| !qrl_valido) {
         pedido = pedido.header("Cookie", cookie);
     }
 
     let respuesta = pedido.send().await.map_err(|e| e.to_string())?;
     let estado = respuesta.status().as_u16();
     if !respuesta.status().is_success() {
+        if qrl_valido && respuesta.headers().get("cf-mitigated").and_then(|v| v.to_str().ok()) != Some("challenge") {
+            return Err(format!("El buscador de Ikigai respondió {estado}. Reintentá más tarde."));
+        }
         if estado == 403 || estado == 503 {
             return Err(format!("DESAFIO:{host}"));
         }
@@ -753,6 +763,8 @@ mod tests {
     #[test]
     fn imagenes_solo_desde_los_dos_cdn_sin_destinos_arbitrarios() {
         assert!(validar_imagen_ikigai("https://image3.ikigaimangas.cloud/series/1/2/0.webp").is_ok());
+        assert!(validar_imagen_ikigai("https://img3.1ikvisim.site/series/1/2/01.webp").is_ok());
+        assert!(validar_imagen_ikigai("https://otro.img3.1ikvisim.site/01.webp").is_err());
         for url in [
             "http://image3.ikigaimangas.cloud/0.webp",
             "https://image3.ikigaimangas.cloud.evil.example/0.webp",

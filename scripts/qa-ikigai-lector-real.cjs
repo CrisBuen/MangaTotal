@@ -22,7 +22,7 @@ const output = fs.mkdtempSync(path.join(os.tmpdir(), "mangatotal-ikigai-real-"))
       });
       await page.exposeFunction("qaImagen", async url => {
         const u = new URL(url);
-        assert.ok(["image2.ikigaimangas.cloud", "image3.ikigaimangas.cloud"].includes(u.hostname));
+        assert.ok(["image2.ikigaimangas.cloud", "image3.ikigaimangas.cloud", "img3.1ikvisim.site"].includes(u.hostname));
         assert.equal(u.protocol, "https:"); assert.equal(u.search, "");
         const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(30000), headers: { Referer: "https://visualikigai.cmpunjabrashancard.pk/", "Sec-Fetch-Mode": "cors" } });
         assert.equal(r.status, 200);
@@ -45,14 +45,19 @@ const output = fs.mkdtempSync(path.join(os.tmpdir(), "mangatotal-ikigai-real-"))
       const metadataMs = Date.now() - start;
       await page.waitForFunction(() => { const i = document.querySelector('img[alt="Página 1"]'); return i?.complete && i.naturalWidth > 100; }, null, { timeout: 45000 });
       const firstImageMs = Date.now() - start;
-      const pages = page.locator('img[alt^="Página "]');
+      // Android solo monta imágenes cercanas, pero conserva el espacio de cada página.
+      const pages = page.locator('[data-od-id="cascade-reader"] > [data-page]');
       assert.equal(await pages.count(), 14);
-      for (const n of [2, 3]) {
-        await page.locator(`img[alt="Página ${n}"]`).scrollIntoViewIfNeeded();
+      const dimensions = [];
+      for (const n of [1, 2, 3]) {
+        await pages.nth(n - 1).scrollIntoViewIfNeeded();
         await page.waitForFunction(n => { const i = document.querySelector(`img[alt="Página ${n}"]`); return i?.complete && i.naturalWidth > 100; }, n, { timeout: 45000 });
+        dimensions.push(await pages.nth(n - 1).locator("img").evaluate(i => ({ width: i.naturalWidth, height: i.naturalHeight })));
       }
-      const dimensions = await pages.evaluateAll(imgs => imgs.slice(0, 3).map(i => ({ width: i.naturalWidth, height: i.naturalHeight })));
-      assert.equal(await pages.evaluateAll(imgs => imgs[2].getBoundingClientRect().top >= imgs[1].getBoundingClientRect().bottom - 2), true, "Las tiras largas no se pisan");
+      assert.equal(await pages.evaluateAll(p => {
+        const segunda = p[1].querySelector("img") ?? p[1];
+        return p[2].getBoundingClientRect().top >= segunda.getBoundingClientRect().bottom - 2;
+      }), true, "Las tiras largas no se pisan");
       assert.deepEqual(errors, []);
       await page.screenshot({ path: path.join(output, variant + ".png") });
       results.push({ variant, metadataMs, firstImageMs, pages: 14, dimensions, calls: calls.length, imageCalls: calls.filter(c => c.kind === "image").length, errors });

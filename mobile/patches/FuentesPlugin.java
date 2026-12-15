@@ -193,7 +193,8 @@ public class FuentesPlugin extends Plugin {
                 }
                 URL destino = new URL(direccion);
                 String hostInicial = destino.getHost().toLowerCase(Locale.ROOT);
-                boolean esIkigai = hostInicial.equals("image2.ikigaimangas.cloud") || hostInicial.equals("image3.ikigaimangas.cloud");
+                boolean esIkigai = hostInicial.equals("image2.ikigaimangas.cloud") || hostInicial.equals("image3.ikigaimangas.cloud")
+                    || hostInicial.equals("img3.1ikvisim.site");
                 if (esIkigai) {
                     if (!direccionPermitida(destino) || destino.getQuery() != null || destino.getRef() != null ||
                         !destino.getPath().matches("(?i).*\\.(webp|png|jpe?g|gif)$")) {
@@ -434,7 +435,11 @@ public class FuentesPlugin extends Plugin {
             call.reject("Dirección de fuente no permitida");
             return;
         }
-        if (!esJsonEhentai && !esJsonCatharsis && (qrl == null || !qrl.matches("[A-Za-z0-9_-]{1,128}"))) {
+        // Solo el índice público de Ikigai usa Qwik, sin sesión del usuario.
+        final String ikigai = "https://visualikigai.cmpunjabrashancard.pk";
+        final boolean esIndice = qrl != null && qrl.matches("[A-Za-z0-9_-]{1,128}")
+            && (ikigai + "/series/?qfunc=" + qrl).equals(direccion);
+        if (!esJsonEhentai && !esJsonCatharsis && !esIndice) {
             call.reject("Identificador de búsqueda inválido");
             return;
         }
@@ -474,9 +479,11 @@ public class FuentesPlugin extends Plugin {
                     conexion.setRequestProperty("Content-Type", "application/qwik-json");
                     conexion.setRequestProperty("Accept", "application/json, application/qwik-json, text/plain");
                     conexion.setRequestProperty("X-QRL", qrl);
+                    conexion.setRequestProperty("Origin", ikigai);
+                    conexion.setRequestProperty("Referer", ikigai + "/series/");
                 }
 
-                String cookies = CookieManager.getInstance().getCookie(destino.toString());
+                String cookies = esIndice ? null : CookieManager.getInstance().getCookie(destino.toString());
                 if (cookies != null && !cookies.isEmpty()) {
                     conexion.setRequestProperty("Cookie", cookies);
                 }
@@ -487,6 +494,10 @@ public class FuentesPlugin extends Plugin {
 
                 int estado = conexion.getResponseCode();
                 if (estado == 403 || estado == 503) {
+                    if (esIndice && !"challenge".equals(conexion.getHeaderField("cf-mitigated"))) {
+                        call.reject("El buscador de Ikigai respondió " + estado + ". Reintentá más tarde.");
+                        return;
+                    }
                     call.reject("DESAFIO:" + destino.getHost());
                     return;
                 }
@@ -572,7 +583,7 @@ public class FuentesPlugin extends Plugin {
             return false;
         }
         String normalizado = host.toLowerCase(Locale.ROOT);
-        if (normalizado.equals("api.mangadex.org")) return true;
+        if (normalizado.equals("api.mangadex.org") || normalizado.equals("img3.1ikvisim.site")) return true;
         for (String p : PERMITIDOS) {
             if (normalizado.equals(p) || normalizado.endsWith("." + p)) {
                 return true;
