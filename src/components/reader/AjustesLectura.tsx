@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { ReadingMode } from "./types";
+import { AjustesTraduccion } from "./CuentaTraductor";
 
 /**
  * Los ajustes de lectura, en un panel que sube desde abajo.
@@ -76,7 +77,7 @@ export function AjustesLectura({
         className={`fixed inset-x-0 bottom-0 z-[61] rounded-t-3xl border-t border-line bg-panel transition-transform duration-200 ease-out ${
           abierto ? "translate-y-0" : "pointer-events-none translate-y-full"
         }`}
-        style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
+        style={{ maxHeight: "90dvh", overflowY: "auto", paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto w-full max-w-md px-6 pt-3">
           <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-[var(--surface-raised)]" />
@@ -114,6 +115,7 @@ export function AjustesLectura({
             ))}
           </div>
 
+          <AjustesTraduccion />
           <button
             onClick={cerrarSuave}
             className="mt-6 min-h-11 w-full rounded-md border border-line font-mono text-[11px] font-bold tracking-[0.06em] text-subtle transition hover:border-line-strong hover:text-ink"

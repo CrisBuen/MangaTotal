@@ -313,7 +313,7 @@ export function CascadeReader({
             if (el) pageRefs.current.set(p.pageNumber, el);
             else pageRefs.current.delete(p.pageNumber);
           }}
-          className="w-full"
+          className="relative w-full"
           style={{
             // el hueco que ocupa la página antes de cargar, para que el scroll
             // no salte. Vale la medida que ya reveló su imagen; si todavía no

@@ -52,7 +52,7 @@ async function Ficha({ base, id }: { base: string; id: string }) {
     });
   }
 
-  return <article className="mx-auto max-w-xl space-y-5">
+  return <article className="mx-auto max-w-xl space-y-5 has-[[data-lector-local]]:max-w-3xl has-[[data-lector-local]]:[&>div:first-child]:hidden">
     <div className="flex items-center gap-4">
       {imagen && <img className="w-24 rounded-xl" src={imagen} alt="" referrerPolicy="no-referrer" />}
       <div><h2 className="text-xl font-bold">{titulo}</h2><p className="text-sm text-subtle">{capitulos.length} capítulos</p></div>
@@ -92,7 +92,7 @@ export default async function LecturaPrivada({ searchParams }: { searchParams: P
   const fuente = await fuentePrivada();
   if (!fuente) notFound();
   const params = await searchParams;
-  return <main className="min-h-dvh bg-canvas pb-12 pt-[env(safe-area-inset-top)] text-ink">
+  return <main className="min-h-dvh bg-canvas pb-12 pt-[env(safe-area-inset-top)] text-ink has-[[data-lector-local]]:[&>header]:hidden has-[[data-lector-local]]:[&>div]:px-0">
     <header className="mb-6 flex min-h-14 items-center justify-between gap-2 border-b border-line px-3 text-sm">
       <a href={params.obra ? "/lectura-privada" : "/explorar"} className="text-accent-ink">← {params.obra ? "Catálogo" : "Volver"}</a>
       <h1 className="truncate font-bold">{fuente.nombre} · +18</h1>

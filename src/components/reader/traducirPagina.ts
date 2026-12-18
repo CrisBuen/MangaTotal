@@ -1,0 +1,83 @@
+import { cargarImagenNativa, esImagenNativaSoportada } from "@/lib/imagenFuenteNativa";
+
+export type Bloque = { x: number; y: number; w: number; h: number; texto: string };
+type Motor = {
+  procesar(p: { idioma: string; imagen: string }): Promise<{ bloques: Bloque[] }>;
+  liberar(): Promise<void>;
+};
+
+export function motor() {
+  return (window as Window & { Capacitor?: { Plugins?: { Traduccion?: Motor } } }).Capacitor?.Plugins?.Traduccion;
+}
+
+export const nombreCache = (id: number) => "mt-ocr-v1-" + id;
+
+export type Franja = {
+  img: HTMLImageElement; src: string; y: number; alto: number; ancho: number; total: number;
+};
+
+export function franjas(img: HTMLImageElement) {
+  const ancho = Math.min(1200, img.naturalWidth);
+  const total = Math.round(img.naturalHeight * ancho / img.naturalWidth);
+  const paso = Math.ceil(total / Math.ceil(total / 1800));
+  const lista: Franja[] = [];
+  for (let y = 0; y < total; y += paso) {
+    lista.push({ img, src: img.currentSrc, y, alto: Math.min(paso, total - y), ancho, total });
+  }
+  return lista;
+}
+
+// El hash de píxeles evita mezclar páginas aunque cambien la URL firmada,
+// el blob temporal o la numeración. Nunca guardar la imagen ni el original.
+async function clave(blob: Blob, idioma: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return location.origin + "/__ocr__/" + idioma + "/" +
+    Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function traducir(f: Franja, idioma: string, cuenta: number, signal: AbortSignal) {
+  const lienzo = document.createElement("canvas");
+  lienzo.width = f.ancho;
+  lienzo.height = f.alto;
+  const ctx = lienzo.getContext("2d");
+  if (!ctx) throw new Error("Sin memoria para procesar la imagen.");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, f.ancho, f.alto);
+  // Solo para CDN directos sin CORS. El puente reutiliza su caché en memoria
+  // y, si falta la imagen, consulta al CDN permitido sin recurrir al proxy.
+  if (/^https?:/.test(f.src) && new URL(f.src).origin !== location.origin) {
+    if (!esImagenNativaSoportada(f.src)) throw new Error("Esta imagen externa no admite traducción local.");
+    const archivo = await cargarImagenNativa(f.src, { signal, prioridad: 0 });
+    const mapa = await createImageBitmap(archivo);
+    try { ctx.drawImage(mapa, 0, -f.y, f.ancho, f.total); } finally { mapa.close(); }
+  } else ctx.drawImage(f.img, 0, -f.y, f.ancho, f.total);
+  const blob = await new Promise<Blob>((ok, fallo) =>
+    lienzo.toBlob(b => b ? ok(b) : fallo(new Error("No se pudo leer la página.")), "image/jpeg", 0.9)
+  );
+  lienzo.width = 0;
+  const url = await clave(blob, idioma);
+  const cache = await window.caches?.open(nombreCache(cuenta)).catch(() => undefined);
+  const previa = await cache?.match(url).catch(() => undefined);
+  if (previa) return await previa.json() as Bloque[];
+  const imagen = await new Promise<string>((ok, fallo) => {
+    const lector = new FileReader();
+    lector.onload = () => ok(String(lector.result).split(",")[1]);
+    lector.onerror = () => fallo(new Error("No se pudo procesar la imagen."));
+    lector.readAsDataURL(blob);
+  });
+  signal.throwIfAborted();
+  const { bloques } = await motor()!.procesar({ idioma, imagen });
+  signal.throwIfAborted();
+  if (cache) {
+    try {
+      const json = JSON.stringify(bloques);
+      if (json.length <= 32000) {
+        await cache.put(url, new Response(json));
+        // Recortar por lotes para limitar espacio y operaciones de disco.
+        const entradas = await cache.keys();
+        if (entradas.length > 800) await Promise.all(entradas.slice(0, 80).map(k => cache.delete(k)));
+      }
+    } catch { /* Sin espacio sigue funcionando para la página en pantalla. */ }
+  }
+  return bloques;
+}

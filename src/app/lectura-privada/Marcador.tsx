@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import type { ReaderPage } from "@/components/reader/types";
+import CapituloLocal, { abrirArchivos } from "./CapituloLocal";
 import { useOpcionesBiblioteca } from "@/components/library/MenuBiblioteca";
 import { useActualizaciones } from "@/components/library/ActualizacionesBiblioteca";
 
@@ -21,6 +23,7 @@ export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos
   const [paginas, setPaginas] = useState(() => Object.fromEntries(capitulos.map(c => [c.numero, c.pagina])));
   const [valor, setValor] = useState(String(numero && paginas[numero] || 1));
   const [ocupado, setOcupado] = useState(false);
+  const [archivos, mostrar] = useState<ReaderPage[]>([]);
   const [mensaje, setMensaje] = useState("");
   const pagina = Number(valor);
   const valido = Number.isInteger(pagina) && pagina >= 1 && pagina <= 9999;
@@ -50,6 +53,17 @@ export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos
     } finally { setOcupado(false); }
   }
 
+  if (archivos.length && numero) return <div data-lector-local="">
+    <CapituloLocal paginas={archivos} inicio={pagina} numero={numero} clave={clave + ":" + cuenta + ":" + numero}
+      guardar={async n => {
+        try {
+          await cambiar("avance", numero, n);
+          setPaginas(prev => ({ ...prev, [numero]: n }));
+          setMensaje("Guardado · Cap. " + numero + " · Pág. " + n);
+        } catch (err) { setMensaje("No se pudo guardar el avance."); throw err; }
+      }}
+      cerrar={n => { setValor(String(n)); mostrar([]); }} />
+  </div>;
   return <>
     <div className="flex flex-wrap gap-2">
       <button className={boton} disabled={ocupado || usuario !== cuenta} onClick={() => ejecutar(guardado ? "quitar" : "agregar")}>
@@ -80,6 +94,20 @@ export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos
           onClick={() => ejecutar("avance")} target="_blank" rel="noopener noreferrer"
           className={boton + " inline-flex items-center bg-violet-700 text-white"}>Leer en Code Arc ↗</a>}
       </div>
+      <label className={boton + " inline-flex cursor-pointer items-center text-accent-ink"}>
+        Abrir CBZ, ZIP o imágenes del capítulo
+        <input type="file" className="sr-only" multiple disabled={ocupado || !valido}
+          accept=".cbz,.zip,image/jpeg,image/png,image/webp,image/avif" onChange={async e => {
+            const lista = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            if (!lista.length) return;
+            setOcupado(true);
+            try { mostrar(await abrirArchivos(lista)); }
+            catch { setMensaje("No se pudo abrir. Usá imágenes o un CBZ/ZIP sin contraseña de hasta 128 MB y 400 páginas."); }
+            finally { setOcupado(false); }
+          }} />
+      </label>
+      <p className="text-sm text-subtle">Los archivos se leen solo en este dispositivo. Se guarda el avance automáticamente. Para continuar, volvé a elegir el archivo del capítulo.</p>
       <p className="text-sm text-accent-ink" role="status">{mensaje}</p>
       <p className="text-sm text-subtle">Al abrir el lector externo se guarda la página elegida. Cuando termines, actualizá el marcador aquí. Code Arc gestiona la verificación y los capítulos exclusivos.</p>
     </section> : <p>{mensaje || "Sin capítulos disponibles."}</p>}

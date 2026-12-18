@@ -21,17 +21,19 @@ const apk = path.join(
   "debug",
   "app-debug.apk",
 );
-const destino = path.resolve(
+const privado = process.argv.includes("--traductor");
+const destino = privado ? path.join(raiz, "android", "MangaTotal-Traductor.apk") : path.resolve(
   raiz,
   "..",
   "public",
   "descargas",
   "MangaTotal-android.apk",
 );
-const version = JSON.parse(
+const manifiestoVersiones = JSON.parse(
   fs.readFileSync(path.join(raiz, "version.json"), "utf8"),
 );
 
+const version = privado ? manifiestoVersiones.traductor : manifiestoVersiones;
 const sdk =
   process.env.ANDROID_HOME ||
   process.env.ANDROID_SDK_ROOT ||

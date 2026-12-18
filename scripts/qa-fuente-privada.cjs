@@ -51,6 +51,18 @@ async function probar() {
       });
       if (id) await context.addCookies([{ url, name: "lector_total_session",
         value: await sealData({ userId: id, isAdmin: true, sessionVersion: 1 }, { password: process.env.SESSION_SECRET }) }]);
+      // Simular solo el puente de ML Kit. El lector, Canvas y la caché son reales.
+      await context.addInitScript(() => {
+        window.procesadas = 0;
+        window.Capacitor = { Plugins: { Traduccion: {
+          procesar: async ({ idioma, imagen }) => {
+            if (idioma !== "en" || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
+            window.procesadas++;
+            return { bloques: [{ x: 80, y: 100, w: 120, h: 50, texto: "Hola" }] };
+          },
+          liberar: async () => {},
+        } } };
+      });
       let solicitudes = 0;
       await context.route("**/*", route => {
         const u = new URL(route.request().url());
@@ -93,6 +105,45 @@ async function probar() {
         await page.getByText("★ En favoritos", { exact: true }).waitFor();
         assert.equal(fila.saved, true);
         assert.equal(fila.userId, 1);
+        const png = await page.evaluate(() => {
+          const c = document.createElement("canvas");
+          c.width = 600; c.height = 1500;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "white"; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.fillStyle = "black"; ctx.font = "36px sans-serif"; ctx.fillText("Hello", 80, 130);
+          return c.toDataURL().split(",")[1];
+        });
+        const zip = new (require("jszip"))();
+        for (let n = 1; n <= 2; n++) zip.file(n + ".png", Buffer.from(png, "base64"));
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "prueba.cbz", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" })
+        });
+        await page.locator('[data-page="2"] img').waitFor();
+        await page.getByRole("button", { name: "Ajustes de lectura" }).click();
+        const idioma = page.getByLabel("Traducir al español");
+        if (movil) {
+          await idioma.selectOption("en");
+          await page.locator("[data-traduccion] button").first().waitFor();
+          await idioma.selectOption("");
+          await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
+          await idioma.selectOption("en");
+          await page.locator("[data-traduccion] button").first().waitFor();
+          assert.equal(await page.evaluate(() => window.procesadas), 1);
+        } else assert.equal(await idioma.count(), 0);
+        if (movil) {
+          await page.getByText("RTL", { exact: true }).click();
+          await page.locator('[data-od-id="rtl-reader"] [data-traduccion] button').waitFor();
+          await page.getByRole("button", { name: "Página anterior" }).click();
+          await page.getByText("Cap. 1 · 1 / 2").waitFor();
+          await page.waitForFunction(() => document.querySelector('[data-od-id="rtl-reader"] img')?.complete);
+          await page.waitForTimeout(3000);
+          assert.equal(fila.lastPageNumber, 1);
+          await page.getByRole("button", { name: "Página siguiente" }).click();
+          await page.getByText("Cap. 1 · 2 / 2").waitFor();
+        } else await page.getByText("Cerrar", { exact: true }).click();
+        await page.getByText("← Ficha", { exact: true }).click();
+        await page.getByRole("spinbutton").waitFor();
+        if (movil) await page.getByText("Guardado · Cap. 1 · Pág. 2").waitFor();
       }
       if (id && !permitido) {
         const ficha = await context.request.get(url + "/lectura-privada?obra=005447");
