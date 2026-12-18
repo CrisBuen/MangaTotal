@@ -1,0 +1,18 @@
+Code Arc Mangas — vista privada +18
+
+La dirección oficial se configura en src/lib/fuentePrivada.ts. La vista
+/lectura-privada comprueba en el servidor la cuenta Nycks, su rol admin,
+el correo verificado, la preferencia +18 y la edición de la app. No basta
+con ser administrador. Si cambia el apodo hay que revisar esta regla.
+El nombre solo se entrega al menú de la cuenta autorizada. No agregar
+esta fuente a la búsqueda global ni a las listas públicas.
+
+El catálogo, el buscador y el lector los ofrece el sitio original en un
+iframe aislado. No se importan perfiles, favoritos ni historial de Code Arc.
+La aceptación de edad y cookies corresponde al usuario en la propia fuente.
+Si la página deja de admitir la inserción, comprobar el enlace «Sitio» y
+consultar al proveedor. La restricción de cuenta solo rige en MangaTotal.
+
+Validar tras next build con node scripts/qa-fuente-privada.cjs.
+PLAYWRIGHT_MODULE puede apuntar a una instalación local de Playwright.
+CODEARC_LIVE=1 comprueba el aviso de edad del sitio sin aceptarlo.

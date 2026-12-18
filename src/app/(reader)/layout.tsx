@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ExperienceShell } from "@/components/experience/ExperienceShell";
 import { getSessionUser } from "@/lib/auth";
+import { fuentePrivada } from "@/lib/fuentePrivada";
 import { animePublicoPermitido } from "@/lib/animeAcceso";
 import "./capitulos.css";
 
@@ -8,6 +9,7 @@ export default async function ReaderLayout({ children }: { children: React.React
   // La biblioteca sigue siendo pública; la sesión solo modifica las acciones disponibles.
   const user = await getSessionUser();
   const animeEnabled = await animePublicoPermitido(user);
+  const privada = await fuentePrivada();
 
   return (
     <Suspense fallback={<p role="status" className="p-8">Cargando MangaTotal…</p>}><ExperienceShell animeEnabled={animeEnabled}
@@ -17,6 +19,7 @@ export default async function ReaderLayout({ children }: { children: React.React
                 nickname: user.nickname,
                 avatarPath: user.avatarPath,
                 isAdmin: user.isAdmin,
+                fuentePrivada: privada?.nombre,
                 animeEnabled,
               }
             : null

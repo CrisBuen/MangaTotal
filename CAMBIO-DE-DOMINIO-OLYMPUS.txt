@@ -2,6 +2,12 @@
  QUÉ HACER SI OLYMPUS SCANLATION CAMBIA DE DOMINIO
 ===========================================================================
 
+Las carátulas de /api/series/list, /api/homepage, /capitulos y las fichas
+ahora llegan como /img/120/...webp o /img/240/...webp. portadasOlympus.ts
+resuelve esas rutas en OLYMPUS_WEB, incluso en registros locales antiguos.
+No cambiar las rutas de páginas de capítulos. El dominio ya está admitido
+por las apps de escritorio y Android.
+
 12/12/2026: Descubrir devolvía 502 en producción aun cuando /api/homepage,
 /capitulos y /api/series respondían desde el dispositivo. Las seis filas de
 Olympus ahora usan pedirCatalogoOlympus y la caché compartida con Explorar.
@@ -113,11 +119,8 @@ confirmarlo:
 PASO 2. Editar UN solo archivo
 ---------------------------------------------------------------------------
 
-Abrir:
-
-  src/lib/olympus.ts
-
-Arriba de todo están estas tres líneas. Cambiar las dos primeras:
+Revisar OLYMPUS_WEB en src/lib/portadasOlympus.ts y OLYMPUS_PANEL en
+src/lib/olympus.ts. Los valores de referencia son:
 
   export const OLYMPUS_WEB = "https://olympusxyz.com";
   export const OLYMPUS_PANEL = "https://panel.olympusxyz.com";

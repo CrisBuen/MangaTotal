@@ -9,6 +9,20 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const raiz = path.resolve(__dirname, "..");
 
+test("Olympus resuelve las portadas del catálogo y las guardadas sin cambiar páginas del lector", () => {
+  const { portadaOlympusVigente } = cargar("src/lib/portadasOlympus.ts");
+  const { serieResumen } = cargar("src/lib/olympus.ts");
+  for (const ruta of ["/img/120/AB-c_d.webp", "/img/240/XYZ012.webp"]) {
+    const url = "https://olympusxyz.com" + ruta;
+    assert.equal(portadaOlympusVigente(ruta), url);
+    assert.equal(serieResumen({ cover: ruta, type: "comic", slug: "obra" }).cover_url, url);
+    assert.equal(portadaOlympusVigente(url), url);
+  }
+  for (const src of ["//otro.test/img/120/abc.webp", "/comics/1/2/03.webp", "/img/120/../otra.webp"]) {
+    assert.equal(portadaOlympusVigente(src), src);
+  }
+});
+
 function cargar(archivo, mocks = {}, globals = {}, cache = new Map()) {
   const ruta = path.resolve(raiz, archivo);
   if (cache.has(ruta)) return cache.get(ruta);

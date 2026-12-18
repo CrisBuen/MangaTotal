@@ -5,8 +5,9 @@
  * que tocar. Ver CAMBIO-DE-DOMINIO-OLYMPUS.txt en la raíz del proyecto.
  */
 import { aliasOlympus } from "./referenciasLectura";
+import { OLYMPUS_WEB, portadaOlympusVigente } from "./portadasOlympus";
 
-export const OLYMPUS_WEB = "https://olympusxyz.com";
+export { OLYMPUS_WEB };
 export const OLYMPUS_PANEL = "https://panel.olympusxyz.com";
 /** Nombre del grupo, visible en cada serie y capítulo. */
 export const OLYMPUS_NOMBRE = "Olympus Scanlation";
@@ -160,7 +161,7 @@ export function serieResumen(s: OlySerieLista) {
     id: s.id,
     slug: s.slug,
     title: s.name,
-    cover_url: s.cover,
+    cover_url: s.cover ? portadaOlympusVigente(s.cover) : null,
     status: s.status?.name ?? null,
     chapter_count: typeof s.chapter_count === "number" ? s.chapter_count : null,
     type: s.type,

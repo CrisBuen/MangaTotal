@@ -11,6 +11,7 @@ import { BotonMigrar } from "@/components/library/BotonMigrar";
 import { guardarScrollRuta, normalizarClaveRuta, useRestaurarScroll } from "@/lib/navegacionEstado";
 import { enAppAndroid } from "@/lib/pantalla";
 import { isPlayStoreApp } from "@/lib/appVersion";
+import { AccesoPrivado } from "@/components/fuentes/AccesoPrivado";
 
 interface Guardada {
   source: string; external_id: string; slug: string | null; title: string;
@@ -113,6 +114,7 @@ function ListaFuentes() {
           <span className="rounded-md bg-[var(--accent-soft)] px-3 py-1 text-accent-ink" aria-label={`${series.filter(s => s.source === f.id).length} series guardadas`}>{series.filter(s => s.source === f.id).length}</span>
           <span aria-hidden="true">›</span>
         </Link>)}
+        <AccesoPrivado fila />
       </Surface>
       : lista?.length ? (
         <div className="space-y-3">

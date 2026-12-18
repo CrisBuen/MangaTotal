@@ -24,6 +24,7 @@ function entorno(fetch, puente = {}, nativo = false) {
     return exports;
   }
   modulos["@/lib/imagenFuenteNativa"] = cargar("imagenFuenteNativa");
+  modulos["./portadasOlympus"] = cargar("portadasOlympus");
   modulos["./descargaDirecta"] = cargar("descargaDirecta");
   return { ...cargar("descargaCapitulo"), ...modulos["./descargaDirecta"], ...cargar("olympusCliente") };
 }

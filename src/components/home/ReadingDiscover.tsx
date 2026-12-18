@@ -1,6 +1,7 @@
 "use client";
 
 import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+import { AccesoPrivado } from "@/components/fuentes/AccesoPrivado";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -31,6 +32,7 @@ import { EHENTAI_CATEGORIAS, EHENTAI_IDIOMAS, type SerieEhentai } from "@/lib/eh
 import { pedirCatalogoEhentai } from "@/lib/ehentaiCliente";
 import { HITOMI_POPULAR_TAGS, HITOMI_TIPOS } from "@/lib/hitomiTipos";
 import { pedirCatalogoOlympus, type SerieOlympus } from "@/lib/olympusCliente";
+import { portadaOlympusVigente } from "@/lib/portadasOlympus";
 import { cargarConCacheAndroid } from "@/lib/androidCache";
 
 function decodificarHtml(texto: string): string {
@@ -113,7 +115,7 @@ function filaOlympus(
     return data.series.map(item => ({
       id: String(item.slug || item.id),
       title: item.title,
-      cover_url: item.cover_url,
+      cover_url: item.cover_url ? portadaOlympusVigente(item.cover_url) : null,
       href: `/externo/olympus/${item.slug}`,
       tipo: item.type,
       meta: subtitulo(item),
@@ -476,6 +478,7 @@ export function ReadingDiscover() {
               >
                 Hitomi.la
               </Chip>
+              <AccesoPrivado />
             </div>
           )}
         </div>

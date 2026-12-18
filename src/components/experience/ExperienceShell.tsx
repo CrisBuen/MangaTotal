@@ -9,7 +9,7 @@ import { esRutaExclusivaLectura } from "@/lib/readingNavigation";
 import { isAndroidApp } from "@/lib/appVersion";
 
 export type ExperienceMode = "lectura" | "anime";
-export interface ExperienceUser { nickname: string; avatarPath: string | null; isAdmin: boolean; animeEnabled: boolean }
+export interface ExperienceUser { nickname: string; avatarPath: string | null; isAdmin: boolean; animeEnabled: boolean; fuentePrivada?: string }
 const ExperienceContext = createContext<{ mode: ExperienceMode; user: ExperienceUser | null; animeEnabled: boolean }>({ mode: "lectura", user: null, animeEnabled: false });
 export const useExperience = () => useContext(ExperienceContext);
 

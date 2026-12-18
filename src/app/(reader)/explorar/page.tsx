@@ -1,6 +1,7 @@
 "use client";
 
 import { PortadaMovil } from "@/components/fuentes/PortadaMovil";
+import { AccesoPrivado } from "@/components/fuentes/AccesoPrivado";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -1819,6 +1820,7 @@ export default function ExplorarPage() {
               >
                 Hitomi.la (+18)
               </Chip>
+              <AccesoPrivado />
             </div>
           )}
         </div>

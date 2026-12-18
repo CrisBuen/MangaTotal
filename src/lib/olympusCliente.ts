@@ -2,6 +2,7 @@ import { fuenteNativaDisponible, traerJson, traerTexto, DesafioPendiente } from 
 import { OLYMPUS_WEB, leerNovedadesOlympus, leerPortadaOlympus, type FiltrosOlympus } from "./olympus";
 import { cargarConCacheAndroid } from "./androidCache";
 import { aliasOlympus } from "./referenciasLectura";
+import { portadaOlympusVigente } from "./portadasOlympus";
 
 export interface SerieOlympus {
   id: number;
@@ -49,7 +50,7 @@ function mapearSerieNativa(item: Record<string, unknown>): SerieOlympus {
     id: Number(item.id),
     slug,
     title: String(item.name ?? ""),
-    cover_url: typeof item.cover === "string" ? item.cover : null,
+    cover_url: typeof item.cover === "string" ? portadaOlympusVigente(item.cover) : null,
     status:
       item.status && typeof item.status === "object"
         ? String((item.status as Record<string, unknown>).name ?? "")
@@ -175,7 +176,7 @@ async function catalogoNativoDirecto(
           id: Number(item.id),
           slug: String(item.slug ?? ""),
           title: String(item.name ?? ""),
-          cover_url: typeof item.cover === "string" ? item.cover : null,
+          cover_url: typeof item.cover === "string" ? portadaOlympusVigente(item.cover) : null,
           status: null,
           chapter_count: null,
           type: String(item.type || "comic"),
@@ -251,7 +252,7 @@ export async function recuperarPortadaOlympus(id: string): Promise<string | null
   const indice = await obtenerIndiceSeriesNativo();
   const exactas = indice.filter(s => s.slug === id || String(s.id) === id);
   const serie = exactas.length ? (exactas.length === 1 ? exactas[0] : null) : aliasOlympus(id, indice);
-  return serie?.cover ?? null;
+  return serie?.cover ? portadaOlympusVigente(serie.cover) : null;
 }
 
 const capitulosNativosCache = new Map<string, { chapters: CapituloOlympus[]; expiresAt: number }>();
@@ -355,7 +356,7 @@ async function serieNativaDirecta(slug: string, tipo?: string, fresco = false): 
     id: Number(d.id),
     slug: String(d.slug ?? slugEfectivo),
     title: String(d.name ?? ""),
-    cover_url: typeof d.cover === "string" ? d.cover : null,
+    cover_url: typeof d.cover === "string" ? portadaOlympusVigente(d.cover) : null,
     status:
       d.status && typeof d.status === "object"
         ? String((d.status as Record<string, unknown>).name ?? "")
