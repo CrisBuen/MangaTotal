@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FuentesPlugin.class);
         registerPlugin(PantallaPlugin.class);
+        registerPlugin(TraduccionPlugin.class);
         registerPlugin(ActualizacionPlugin.class);
         instancia = this;
         super.onCreate(savedInstanceState);

@@ -5,8 +5,8 @@ import { CuentaTraductor } from "@/components/reader/CuentaTraductor";
 
 export default async function Lectura({ children }: { children: React.ReactNode }) {
   const agente = (await headers()).get("user-agent") ?? "";
-  if (androidVariantFromUserAgent(agente) !== "local") return children;
+  if (!androidVariantFromUserAgent(agente)) return children;
   const u = await getSessionUser();
-  if (!u?.isAdmin || !u.emailVerifiedAt || u.nickname !== "Nycks") return children;
+  if (!u) return children;
   return <CuentaTraductor id={u.id}>{children}</CuentaTraductor>;
 }

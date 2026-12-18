@@ -12,6 +12,12 @@ const casos = [null, cuenta, { ...cuenta, nickname: "Otro" }, { ...cuenta, isAdm
 globalThis.prisma = { user: { findUnique: async ({ where: { id } }) => casos[id] && { ...casos[id], id } } };
 let fila;
 Object.assign(globalThis.prisma, {
+  chapter: {
+    findUnique: async () => ({ id: 1, number: 1, seriesId: 1, pageCount: 1, title: "Prueba",
+      series: { title: "Prueba", slug: "prueba", type: "normal" },
+      pages: [{ pageNumber: 1, filePath: "prueba.png", width: 500, height: 700 }] }),
+    findFirst: async () => null,
+  },
   externalSeries: {
     findUnique: async () => fila,
     findMany: async ({ where }) => fila && !where.source && where.userId === fila.userId ? [fila] : [],
@@ -81,6 +87,12 @@ async function probar() {
       });
       const page = await context.newPage();
       page.setDefaultTimeout(12000);
+      // El traductor se ofrece también a usuarios sin permisos de administración ni +18.
+      if ([2, 3, 5].includes(id) || canal === "play") {
+        await page.goto(url + "/leer/1?page=1");
+        await page.getByRole("button", { name: "Ajustes de lectura" }).click();
+        await page.getByLabel("Traducir al español").waitFor();
+      }
       const respuesta = await page.goto(url + "/lectura-privada", { waitUntil: "domcontentloaded" });
       if (!permitido) {
         assert.ok(!id ? page.url().includes("/login") : respuesta.status() === 404, id + " " + canal + " " + respuesta.status());

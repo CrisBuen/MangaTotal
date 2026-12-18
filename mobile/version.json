@@ -1,10 +1,6 @@
 {
-  "versionCode": 35,
-  "versionName": "1.9.22",
-  "traductor": {
-    "versionCode": 36,
-    "versionName": "1.9.23"
-  },
+  "versionCode": 37,
+  "versionName": "1.9.24",
   "playStore": {
     "versionCode": 15,
     "versionName": "1.0.14"

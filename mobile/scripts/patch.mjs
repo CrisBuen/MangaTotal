@@ -12,10 +12,8 @@ if (variante !== "local" && variante !== "play") {
  * ajustes nativos viven en patches/ y se vuelven a copiar acá.
  */
 const traductor = "android/app/src/main/java/app/mangatotal/android/TraduccionPlugin.java";
-const conTraductor = variante === "local" && process.argv.includes("--traductor");
-if (!conTraductor && fs.existsSync(traductor)) fs.unlinkSync(traductor);
 const copias = [
-  ...(conTraductor ? [["patches/TraduccionPlugin.java", traductor]] : []),
+  ["patches/TraduccionPlugin.java", traductor],
   ["patches/ActualizacionPlugin.java", "android/app/src/main/java/app/mangatotal/android/ActualizacionPlugin.java"],
   ["patches/ActualizacionServicio.java", "android/app/src/main/java/app/mangatotal/android/ActualizacionServicio.java"],
   [
@@ -37,13 +35,6 @@ for (const [origen, destino] of copias) {
   fs.copyFileSync(origen, destino);
   console.log("aplicado:", destino);
 }
-if (conTraductor) {
-  const actividad = "android/app/src/main/java/app/mangatotal/android/MainActivity.java";
-  const original = fs.readFileSync(actividad, "utf8");
-  const punto = "registerPlugin(PantallaPlugin.class);";
-  if (!original.includes(punto)) throw new Error("Falta registro de plugins en MainActivity");
-  fs.writeFileSync(actividad, original.replace(punto, punto + "\n        registerPlugin(TraduccionPlugin.class);"));
-}
 await aplicarIconos();
 
 /**
@@ -57,7 +48,7 @@ await aplicarIconos();
  * Vive acá porque android/ no se versiona y Capacitor la regenera.
  */
 const versiones = JSON.parse(fs.readFileSync("version.json", "utf8"));
-const version = variante === "play" ? versiones.playStore : conTraductor ? versiones.traductor : versiones;
+const version = variante === "play" ? versiones.playStore : versiones;
 if (!version?.versionCode || !version?.versionName) {
   throw new Error("Falta la versión de la variante " + variante + " en version.json");
 }
@@ -66,7 +57,7 @@ const gradle = "android/app/build.gradle";
 let gradleBase = fs.readFileSync(gradle, "utf8");
 // Los reconocedores se instalan bajo demanda desde Google Play Services.
 gradleBase = gradleBase.replace(/\/\/ inicio traduccion local[\s\S]*?\/\/ fin traduccion local\r?\n?/g, "");
-if (conTraductor) gradleBase = gradleBase.trimEnd() + `
+gradleBase = gradleBase.trimEnd() + `
 // inicio traduccion local
 android { packaging { jniLibs { useLegacyPackaging = true } } }
 dependencies {

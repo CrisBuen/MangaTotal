@@ -1,13 +1,14 @@
 {
-  "versionCode": 35,
-  "versionName": "1.9.22",
-  "date": "2026-12-15",
+  "versionCode": 37,
+  "versionName": "1.9.24",
+  "date": "2026-12-18",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "833EBD8A8E2FE08E84F6A46A64EAC61DD340FEA6BC4000A073C3D5C3F27BAE9E",
-  "sizeMb": 4.2,
+  "sha256": "46A1F974393390B788E8881A1B20FC415DEAEAC02C45E7BA9443D8DED84698BF",
+  "sizeMb": 33,
   "changes": [
-    "Corrección del aviso de verificación al buscar series en Ikigai.",
-    "Compatibilidad con el nuevo servidor de páginas de Ikigai para leer y descargar capítulos."
+    "Traducción automática al español para todas las cuentas desde los ajustes del lector.",
+    "Elegí inglés, japonés, coreano o chino. La primera descarga de modelos requiere Wi-Fi y Servicios de Google Play.",
+    "Los textos traducidos se guardan en el dispositivo. Tocá una traducción para ver el original."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"
 }

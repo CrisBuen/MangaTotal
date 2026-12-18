@@ -27,7 +27,8 @@ Para copias autorizadas en el dispositivo se puede seleccionar un CBZ, ZIP
 o varias imágenes en la ficha. Se ordenan por nombre y se leen como blobs
 temporales en cascada o RTL. El avance se guarda tras 2,5 s sin cambiar de
 página o al salir por Ficha. No se suben archivos ni se conservan al cerrar.
-La traducción local requiere instalar la compilación privada de Android.
+El traductor está disponible en el APK público desde la versión 1.9.24.
+Los permisos exclusivos de Code Arc se comprueban por separado.
 
 Validar tras next build con node scripts/qa-fuente-privada.cjs.
 PLAYWRIGHT_MODULE puede apuntar a una instalación local de Playwright.

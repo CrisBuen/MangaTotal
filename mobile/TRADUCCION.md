@@ -1,15 +1,11 @@
 # Traductor local para Android
 
 En mobile, con el JDK y el SDK indicados en README.md, ejecutar
-`npm run build:traductor`. Se verifica la firma histórica del APK y el resultado
-queda en `mobile/android/MangaTotal-Traductor.apk` fuera del repositorio.
-Para dejar la variante pública configurada de nuevo, ejecutar `npm run patch:local`.
-El APK de Google Play y el APK público no empaquetan el plugin. La versión
-especial se mantiene en version.json. Al actualizar el APK público hay que
-recompilar también la edición especial con un código igual o superior.
+`npm run publicar:apk`. Se comprueban versión, paquete y firma antes de copiar
+el APK a public/descargas. El traductor forma parte de las compilaciones
+Android y está desactivado hasta que el lector elija el idioma de origen.
 
-Los layouts de lectura habilitan los ajustes únicamente a Nycks con correo
-verificado y rol de administrador en el canal local. El APK por sí mismo no
+Todas las cuentas pueden usar el traductor en Android. El APK por sí mismo no
 otorga acceso a las fuentes privadas. En el engranaje del lector, seleccionar
 el idioma de origen. El destino es español. La primera vez se necesitan los
 Servicios de Google Play y Wi-Fi para instalar modelos. Tocar el texto
