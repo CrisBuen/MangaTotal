@@ -10,6 +10,28 @@ const cuenta = { nickname: "Nycks", isAdmin: true, emailVerifiedAt: new Date(), 
 const casos = [null, cuenta, { ...cuenta, nickname: "Otro" }, { ...cuenta, isAdmin: false },
   { ...cuenta, emailVerifiedAt: null }, { ...cuenta, showAdultContent: false }, { ...cuenta, sessionVersion: 2 }];
 globalThis.prisma = { user: { findUnique: async ({ where: { id } }) => casos[id] && { ...casos[id], id } } };
+let fila;
+Object.assign(globalThis.prisma, {
+  externalSeries: {
+    findUnique: async () => fila,
+    findMany: async ({ where }) => fila && !where.source && where.userId === fila.userId ? [fila] : [],
+    upsert: async ({ create, update }) => {
+      fila = fila ? { ...fila, ...update } : { id: 8, chapterProgress: [], ...create };
+      return fila;
+    },
+  },
+  externalChapterProgress: { upsert: async ({ create }) => { fila.chapterProgress = [create]; } },
+  $transaction: fn => fn(globalThis.prisma),
+});
+const red = globalThis.fetch;
+if (!process.env.CODEARC_LIVE) globalThis.fetch = async (input, init) => {
+  const u = new URL(input.url ?? input);
+  if (u.hostname !== "mangas.codearctraducciones.com") return red(input, init);
+  const datos = JSON.stringify({ mangaSlugValue: "005447", chapters: [{ numero: "1", is_exclusive: false }], mainGrupo: null });
+  return new Response(u.pathname === "/list"
+    ? '<a aria-label="Obra" href="https://mangas.codearctraducciones.com/005447">Obra</a>'
+    : '<h1>Obra</h1><script>self.__next_f.push(' + JSON.stringify([1, datos]) + ')</script>');
+};
 const app = require("next")({ dev: false });
 
 async function probar() {
@@ -33,7 +55,7 @@ async function probar() {
       await context.route("**/*", route => {
         const u = new URL(route.request().url());
         if (u.origin === url) {
-          if (u.pathname === "/api/auth/me") return route.fulfill({ json: { show_adult_content: true } });
+          if (u.pathname === "/api/auth/me") return route.fulfill({ json: { id, show_adult_content: true } });
           if (u.pathname === "/api/externo/series") return route.fulfill({ json: { series: [], total: 0 } });
           if (u.pathname.startsWith("/api/")) return route.fulfill({ json: [] });
           return route.continue();
@@ -54,11 +76,36 @@ async function probar() {
         assert.equal(solicitudes, 0);
       } else {
         assert.equal(respuesta.status(), 200);
-        const marco = page.frameLocator("iframe[title='Code Arc Mangas']");
-        await marco.getByRole("button", { name: "Buscar manga" }).first().waitFor();
-        // La confirmación de edad y cookies le corresponde al titular.
-        if (process.env.CODEARC_LIVE === "1") await marco.getByText("¿Eres mayor de edad?").first().waitFor();
-        assert.ok(solicitudes > 0);
+        assert.equal(await page.locator("iframe").count(), 0);
+        await page.locator('a[href^="?obra="]').first().waitFor();
+        fila = null;
+        await page.goto(url + "/lectura-privada?obra=005447");
+        await page.getByText("☆ Favoritos", { exact: true }).click();
+        await page.getByText("★ En favoritos", { exact: true }).waitFor();
+        assert.equal(fila.saved, true);
+        await page.locator("select").selectOption("1");
+        await page.getByRole("spinbutton").fill("2");
+        await page.getByText("Guardar avance", { exact: true }).click();
+        await page.getByText("Guardado · Cap. 1 · Pág. 2").waitFor();
+        await page.reload();
+        assert.equal(await page.getByRole("spinbutton").inputValue(), "2");
+        assert.equal(await page.locator('a[href$="/reader/005447/1/paginated/2"]').count(), 1);
+        await page.getByText("★ En favoritos", { exact: true }).waitFor();
+        assert.equal(fila.saved, true);
+        assert.equal(fila.userId, 1);
+      }
+      if (id && !permitido) {
+        const ficha = await context.request.get(url + "/lectura-privada?obra=005447");
+        assert.equal(ficha.status(), 404);
+      }
+      if (id) {
+        const api = await context.request.get(url + "/api/externo/biblioteca?privada=1");
+        const obras = await api.json();
+        assert.equal(obras.length, permitido ? 1 : 0);
+        if (permitido) {
+          assert.equal(obras[0].last_page_number, 2);
+          assert.equal(obras[0].href, "/lectura-privada?obra=005447");
+        }
       }
       if (id === 1 || id === 2) {
         for (const ruta of ["/lectura/descubrir","/explorar","/fuentes"]) {

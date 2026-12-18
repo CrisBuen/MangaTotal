@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { fuentePrivada } from "@/lib/fuentePrivada";
 import { db } from "@/lib/db";
 import { resolverIdBiblioteca } from "@/lib/resolverBiblioteca";
 import { esFuenteExterna, publico, type FuenteExterna } from "@/lib/externas";
@@ -19,7 +20,9 @@ export async function GET(req: NextRequest) {
   const todo = req.nextUrl.searchParams.get("todo") === "1";
 
   const guardadas = await db.externalSeries.findMany({
-    where: { userId: user.id, ...(todo ? {} : { saved: true }) },
+    where: { userId: user.id, ...(todo ? {} : { saved: true }),
+      ...(req.nextUrl.searchParams.has("privada") && await fuentePrivada() ? {} : { source: { not: "codearc" } }),
+    },
     orderBy: { updatedAt: "desc" },
   });
   return NextResponse.json(guardadas.map(publico));

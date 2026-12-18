@@ -118,6 +118,10 @@ export async function guardarCacheAndroid<T>(
 ): Promise<void> {
   if (!disponible(opciones)) return;
   const privada = Boolean(opciones.privateData);
+  // La fuente exclusiva requiere autorización vigente, incluso en el mismo dispositivo.
+  if (privada && clave.startsWith("biblioteca:") && Array.isArray(value)) {
+    value = value.filter(item => item?.source !== "codearc") as T;
+  }
   const entrada: EntradaCache<T> = { value, savedAt: Date.now() };
   guardarEnMemoria(clave, privada, entrada);
 

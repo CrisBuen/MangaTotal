@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { fuentePrivada } from "@/lib/fuentePrivada";
 import { db } from "@/lib/db";
 import { resolverIdBiblioteca } from "@/lib/resolverBiblioteca";
 import { esFuenteExterna, publico, type FuenteExterna } from "@/lib/externas";
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
       userId: user.id,
       saved: false,
       ...filtroTipo,
+      ...(req.nextUrl.searchParams.has("privada") && await fuentePrivada() ? {} : { source: { not: "codearc" } }),
     },
     orderBy: { updatedAt: "desc" },
     take: 60,
@@ -135,10 +137,10 @@ export async function DELETE(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Sin sesión" }, { status: 401 });
 
   const params = req.nextUrl.searchParams;
-  const source = params.get("source") as FuenteExterna;
+  const source = params.get("source") ?? "";
   const externalId = params.get("id")?.trim();
 
-  if (!esFuenteExterna(source) || !externalId) {
+  if (!externalId || !(source === "codearc" ? await fuentePrivada() : esFuenteExterna(source))) {
     return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });
   }
 

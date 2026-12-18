@@ -1,4 +1,4 @@
-Code Arc Mangas — vista privada +18
+Code Arc Mangas — catálogo privado +18
 
 La dirección oficial se configura en src/lib/fuentePrivada.ts. La vista
 /lectura-privada comprueba en el servidor la cuenta Nycks, su rol admin,
@@ -7,12 +7,22 @@ con ser administrador. Si cambia el apodo hay que revisar esta regla.
 El nombre solo se entrega al menú de la cuenta autorizada. No agregar
 esta fuente a la búsqueda global ni a las listas públicas.
 
-El catálogo, el buscador y el lector los ofrece el sitio original en un
-iframe aislado. No se importan perfiles, favoritos ni historial de Code Arc.
-La aceptación de edad y cookies corresponde al usuario en la propia fuente.
-Si la página deja de admitir la inserción, comprobar el enlace «Sitio» y
-consultar al proveedor. La restricción de cuenta solo rige en MangaTotal.
+src/lib/codearc.ts lee /list?search=...&page=... y /{id} del sitio público.
+Mantener los ceros iniciales del identificador. Si cambia el HTML, revisar
+aria-label, og:image y la lista chapters en los datos de Next. Las portadas
+se cargan directamente de los dominios cdn y data de Code Arc.
+
+La acción de la ficha vuelve a validar la cuenta al escribir en ExternalSeries
+y ExternalChapterProgress. La biblioteca e historial incluyen estas filas solo
+con privada=1 y permiso vigente. No guardarlas en la caché Android. La estrella
+usa las opciones locales de la cuenta como las demás fuentes.
+
+El lector requiere verificación interactiva. El enlace externo apunta a
+/reader/{id}/{capitulo}/paginated/{pagina}. Se guarda la posición elegida,
+no se observa la navegación en otro dominio. La aceptación de edad, cookies
+y los capítulos exclusivos corresponden al sitio. Para automatizar el avance
+se necesita una integración oficial con el lector.
 
 Validar tras next build con node scripts/qa-fuente-privada.cjs.
 PLAYWRIGHT_MODULE puede apuntar a una instalación local de Playwright.
-CODEARC_LIVE=1 comprueba el aviso de edad del sitio sin aceptarlo.
+CODEARC_LIVE=1 comprueba catálogo y ficha reales con base de prueba.

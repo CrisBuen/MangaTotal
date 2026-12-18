@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useExperience } from "@/components/experience/ExperienceShell";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PortadaExterna, recuperaPortadaGuardada } from "@/components/fuentes/PortadaExterna";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -128,6 +129,7 @@ export default function BibliotecaPage() {
   const [seccion, setSeccion] = useState<"lectura" | "animelist">("lectura");
   const [search, setSearch] = useState("");
   const [restored, setRestored] = useState(false);
+  const privada = Boolean(useExperience().user?.fuentePrivada);
   const [guardadas, setGuardadas] = useState<SerieGuardada[]>([]);
   const [historial, setHistorial] = useState<EntradaHistorial[]>([]);
   const omitirEscrituraUrlRef = useRef(true);
@@ -147,12 +149,13 @@ export default function BibliotecaPage() {
       const data = await cargarConCacheAndroid<EntradaHistorial[]>(
         "biblioteca:historial",
         async (signal) => {
-          const r = await fetch("/api/externo/historial?tipo=all", { signal });
+          const r = await fetch("/api/externo/historial?tipo=all" + (privada ? "&privada=1" : ""), { signal });
           if (!r.ok) throw new Error("historial");
           return r.json();
         },
         {
           privateData: true,
+          force: privada,
           onCached: (cached) => setHistorial(combinarHistorial(cached, leerHistorialLocal())),
         }
       );
@@ -162,7 +165,7 @@ export default function BibliotecaPage() {
     } catch {
       setHistorial(leerHistorialLocal());
     }
-  }, []);
+  }, [privada]);
 
   useEffect(() => {
     const refrescarLocal = () => {
@@ -304,11 +307,11 @@ export default function BibliotecaPage() {
     cargarConCacheAndroid<SerieGuardada[]>(
       "biblioteca:externas",
       async (signal) => {
-        const r = await fetch("/api/externo/biblioteca", { signal });
+        const r = await fetch("/api/externo/biblioteca" + (privada ? "?privada=1" : ""), { signal });
         if (!r.ok) throw new Error("externas");
         return r.json();
       },
-      { privateData: true, onCached: setGuardadas }
+      { privateData: true, force: privada, onCached: setGuardadas }
     )
       .then((d) => Array.isArray(d) && setGuardadas(d))
       .catch(() => {});
@@ -327,7 +330,7 @@ export default function BibliotecaPage() {
     if (urlSearch) setSearch(urlSearch);
     omitirEscrituraUrlRef.current = true;
     setRestored(true);
-  }, [router, cargarHistorial]);
+  }, [router, cargarHistorial, privada]);
 
   // La barra común cambia Mi biblioteca/Favoritos sin desmontar esta página.
   // También se restaura Atrás/Adelante; no se toca la colección ni su progreso.
@@ -386,10 +389,11 @@ export default function BibliotecaPage() {
 
   // Favoritos es una revisión deliberadamente acotada: no consulta las
   // demás fichas ni reemplaza la cola completa que ya conserva sus datos.
+  const actualizables = guardadas.filter(g => g.source !== "codearc");
   const seriesParaActualizar = filter === "favoritos"
-    ? guardadas.filter((g) => opciones.favoritos.includes(claveDe(g)))
+    ? actualizables.filter((g) => opciones.favoritos.includes(claveDe(g)))
     : filter === "normal"
-      ? guardadas
+      ? actualizables
       : [];
   function actualizarCatalogo() {
     if (revisando || seriesParaActualizar.length === 0) return;

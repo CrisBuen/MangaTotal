@@ -25,6 +25,7 @@ export function esFuenteExterna(valor: unknown): valor is FuenteExterna {
 
 /** La ficha de la serie dentro de MangaTotal. */
 export function fichaHref(source: string, externalId: string, slug: string | null): string {
+  if (source === "codearc") return "/lectura-privada?obra=" + encodeURIComponent(externalId);
   if (source === "olympus") return `/externo/olympus/${slug ?? externalId}`;
   if (source === "ikigai") return `/externo/ikigai/${externalId}`;
   if (source === "tmo") return `/externo/tmo/${externalId}`;
@@ -56,6 +57,7 @@ export function capituloHref(
     return qs ? `${base}?${qs}` : base;
   };
 
+  if (source === "codearc") return fichaHref(source, externalId, slug) + "&continuar=1";
   if (source === "olympus") {
     const capParam = capituloNombre ? `cap=${encodeURIComponent(capituloNombre)}` : "";
     const extra = [`slug=${slug ?? externalId}`, `tipo=${type ?? "comic"}`, capParam].filter(Boolean).join("&");
