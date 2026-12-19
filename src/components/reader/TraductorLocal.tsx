@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { componer, distribuir } from "./ajusteTraduccion";
 import { createPortal } from "react-dom";
 import { franjas, motor, nombreCache, traducir, type Bloque, type Franja } from "./traducirPagina";
 
@@ -8,31 +9,54 @@ const idiomas = { en: "Inglés", ja: "Japonés", ko: "Coreano", zh: "Chino" };
 const selector = '[data-od-id="cascade-reader"] [data-page] img, [data-od-id="rtl-reader"] > img';
 type Capa = Franja & { bloques: Bloque[] };
 
-function Texto({ capa }: { capa: Capa }) {
-  const { img, bloques, ancho, total, y } = capa;
-  if (!img.parentElement || !bloques.length || img.currentSrc !== capa.src) return null;
-  const escala = img.clientWidth / ancho;
+function Texto({ capa, idioma }: { capa: Capa; idioma: string }) {
+  const { img, bloques, ancho, alto, total, y } = capa;
+  const [ampliado, ampliar] = useState<number | null>(null);
+  const escalaX = img.clientWidth / ancho, escalaY = img.clientHeight / total;
+  const cajas = useMemo(() => distribuir(bloques, ancho, alto, idioma === "ja" || idioma === "zh")
+    .map(b => ({ ...b, ajuste: componer(b.texto, b.w * escalaX, b.h * escalaY) })),
+    [bloques, ancho, alto, idioma, escalaX, escalaY]);
+
+  useEffect(() => {
+    if (ampliado === null) return;
+    const timer = window.setTimeout(() => ampliar(null), 4500);
+    return () => clearTimeout(timer);
+  }, [ampliado]);
+
+  if (!img.parentElement || !cajas.length || img.currentSrc !== capa.src) return null;
+  const activa = ampliado === null ? undefined : cajas[ampliado];
   return createPortal(
     <div className="pointer-events-none absolute overflow-hidden" data-traduccion=""
-      style={{ top: img.offsetTop, left: img.offsetLeft, width: img.clientWidth, height: img.clientHeight }}>
-      {bloques.map((b, i) => {
-        const w = Math.min(ancho, Math.max(b.w, 68 / escala));
-        const x = Math.min(ancho - w, Math.max(0, b.x + (b.w - w) / 2));
-        const tam = Math.sqrt(w * b.h / Math.max(1, b.texto.length * 0.65)) * escala;
-        return <button key={i} type="button" title="Tocá para ver el original"
-          onClick={e => {
+      style={{ top: img.offsetTop + y * escalaY, left: img.offsetLeft, width: img.clientWidth, height: alto * escalaY }}>
+      {cajas.map((b, i) => {
+        const { ajuste } = b;
+        const w = b.w * escalaX, h = b.h * escalaY;
+        return <button key={i} type="button" aria-label={b.texto}
+          title="Tocá para ver el original" onClick={e => {
             e.stopPropagation();
-            const boton = e.currentTarget;
-            boton.style.opacity = "0";
-            window.setTimeout(() => { boton.style.opacity = "1"; }, 2400);
+            ampliar(ampliado === i ? null : i);
           }}
-          className="pointer-events-auto absolute rounded bg-white px-1 py-0.5 text-center font-semibold text-black shadow-sm"
-          style={{ left: x * escala, top: ((b.y + y + b.h / 2) / total) * 100 + "%",
-            width: w * escala, minHeight: b.h * escala, transform: "translateY(-50%)",
-            fontSize: Math.max(10, Math.min(16, tam)), lineHeight: 1.1, overflowWrap: "anywhere" }}>
-          {b.texto}
+          className="pointer-events-auto absolute overflow-hidden border-0 p-0 text-black"
+          style={{ left: b.x * escalaX, top: b.y * escalaY, width: w, height: h,
+            minHeight: 0, minWidth: 0, opacity: ampliado === i ? 0 : 1,
+            background: ajuste ? "white" : "transparent" }}>
+          {ajuste ? <svg aria-hidden="true" width="100%" height="100%" className="block"
+            viewBox={`0 0 ${w} ${h}`} fill="#111" fontFamily="sans-serif" fontWeight="600" fontSize={ajuste.tam}>
+            {ajuste.lineas.map((linea, n) => <text key={n} x={w / 2} textAnchor="middle"
+              y={h / 2 + (n - (ajuste.lineas.length - 1) / 2) * ajuste.tam * 1.12 + ajuste.tam * 0.34}>
+              {linea}
+            </text>)}
+          </svg> : <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-black/85 text-white"
+            style={{ font: "bold " + Math.min(12, w * 0.7, h * 0.8) + "px sans-serif" }}>文</span>}
         </button>;
       })}
+      {activa && (!activa.ajuste || activa.ajuste.tam < 10) && createPortal(
+        <button type="button" onClick={e => { e.stopPropagation(); ampliar(null); }}
+          className="fixed inset-x-5 z-50 mx-auto max-h-[30dvh] max-w-sm overflow-auto rounded-xl bg-black/95 p-3 text-center text-base text-white"
+          style={img.getBoundingClientRect().top + (y + activa.y) * escalaY > innerHeight / 2
+            ? { top: "max(4rem, env(safe-area-inset-top))" } : { bottom: "max(5rem, env(safe-area-inset-bottom))" }}>
+          {activa.texto}
+        </button>, document.body)}
     </div>, img.parentElement
   );
 }
@@ -97,7 +121,7 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
           hechas = [...hechas, { ...f, bloques }];
           pintar(hechas);
         }
-        avisar(bloques.length ? "Tocá un texto para ver el original." : "Sin texto traducible en la última franja.");
+        avisar(bloques.length ? "Tocá para ver el original. Si aparece 文, tocalo para ampliar la traducción." : "Sin texto traducible en la última franja.");
       } catch (err) {
         if (signal.aborted) return;
         fallos++;
@@ -166,6 +190,6 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
       }}>Borrar traducciones</button>
       {idioma && <button className="min-h-11 text-xs" onClick={() => reintentar(n => n + 1)}>Reintentar</button>}
     </div>
-    {capas.map((c, i) => <Texto key={i} capa={c} />)}
+    {capas.map(c => <Texto key={c.src + ":" + c.y + ":" + c.img.alt} capa={c} idioma={idioma} />)}
   </section>;
 }

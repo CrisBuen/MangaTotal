@@ -12,6 +12,9 @@ const casos = [null, cuenta, { ...cuenta, nickname: "Otro" }, { ...cuenta, isAdm
 globalThis.prisma = { user: { findUnique: async ({ where: { id } }) => casos[id] && { ...casos[id], id } } };
 let fila;
 Object.assign(globalThis.prisma, {
+  // También se recibe el guardado al salir del lector mediante sendBeacon.
+  readingProgress: { upsert: async ({ create }) => create },
+  readChapter: { upsert: async ({ create }) => create },
   chapter: {
     findUnique: async () => ({ id: 1, number: 1, seriesId: 1, pageCount: 1, title: "Prueba",
       series: { title: "Prueba", slug: "prueba", type: "normal" },
@@ -51,7 +54,7 @@ async function probar() {
       const permitido = id === 1 && canal !== "play";
       const movil = canal !== "windows";
       const context = await browser.newContext({
-        userAgent: movil ? "Mozilla/5.0 Android MangaTotalApp/35 MangaTotalChannel/" + canal : "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        userAgent: movil ? "Mozilla/5.0 Android MangaTotalApp/" + require("../mobile/version.json").versionCode + " MangaTotalChannel/" + canal : "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         viewport: movil ? { width: 360, height: 800 } : { width: 1280, height: 840 },
         serviceWorkers: "block",
       });
@@ -62,9 +65,18 @@ async function probar() {
         window.procesadas = 0;
         window.Capacitor = { Plugins: { Traduccion: {
           procesar: async ({ idioma, imagen }) => {
-            if (idioma !== "en" || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
+            if (idioma !== "ja" || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
             window.procesadas++;
-            return { bloques: [{ x: 80, y: 100, w: 120, h: 50, texto: "Hola" }] };
+            return { bloques: [
+              { x: 80, y: 100, w: 120, h: 50, texto: "Hola" },
+              { x: 415, y: 100, w: 34, h: 290, texto: "a casa" },
+              { x: 460, y: 100, w: 34, h: 290, texto: "Regresamos" },
+              { x: 100, y: 500, w: 46, h: 42, texto: "Sí" },
+              { x: 152, y: 500, w: 40, h: 42, texto: "No" },
+              { x: 90, y: 580, w: 30, h: 32, texto: "Una frase que no cabe en este globo tan pequeño" },
+              { x: 40, y: 650, w: 100, h: 140, texto: "Un mensaje largo para un diálogo pequeño" },
+              { x: 135, y: 750, w: 125, h: 160, texto: "Otra frase" },
+            ] };
           },
           liberar: async () => {},
         } } };
@@ -134,18 +146,44 @@ async function probar() {
         await page.getByRole("button", { name: "Ajustes de lectura" }).click();
         const idioma = page.getByLabel("Traducir al español");
         if (movil) {
-          await idioma.selectOption("en");
+          await idioma.selectOption("ja");
           await page.locator("[data-traduccion] button").first().waitFor();
+          const cajas = await page.locator("[data-traduccion]").first().evaluate(capa => {
+            const lista = [...capa.querySelectorAll("button")];
+            const rects = lista.map(b => b.getBoundingClientRect());
+            return {
+              total: lista.length,
+              junto: lista.some(b => b.getAttribute("aria-label") === "Regresamos a casa"),
+              pequeno: rects[3].width / capa.clientWidth,
+              alternativo: lista[4].textContent.includes("文"),
+              solapados: rects.some((r,i) => rects.slice(i+1).some(s =>
+                Math.min(r.right,s.right) - Math.max(r.left,s.left) > 0.1 &&
+                Math.min(r.bottom,s.bottom) - Math.max(r.top,s.top) > 0.1)),
+              desborde: lista.some(b => [...b.querySelectorAll("text")].some(t => {
+                const r = t.getBoundingClientRect(), zona = b.getBoundingClientRect();
+                return r.left < zona.left - 1 || r.right > zona.right + 1 ||
+                  r.top < zona.top - 1 || r.bottom > zona.bottom + 1;
+              })),
+            };
+          });
+          assert.equal(cajas.total, 7);
+          assert.ok(cajas.junto && cajas.alternativo && cajas.pequeno <= 0.068);
+          assert.ok(!cajas.solapados && !cajas.desborde, JSON.stringify(cajas));
           await idioma.selectOption("");
           await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
-          await idioma.selectOption("en");
+          await idioma.selectOption("ja");
           await page.locator("[data-traduccion] button").first().waitFor();
           assert.equal(await page.evaluate(() => window.procesadas), 1);
         } else assert.equal(await idioma.count(), 0);
         if (movil) {
           await page.getByText("RTL", { exact: true }).click();
-          await page.locator('[data-od-id="rtl-reader"] [data-traduccion] button').waitFor();
-          await page.getByRole("button", { name: "Página anterior" }).click();
+          await page.locator('[data-od-id="rtl-reader"] [data-traduccion] button').first().waitFor();
+          // Una traducción sobre el lateral debe abrir su texto, sin cambiar de página.
+          const diminuto = page.locator('[data-od-id="rtl-reader"] [data-traduccion] button').nth(4);
+          await diminuto.click();
+          await page.getByText("Una frase que no cabe en este globo tan pequeño", { exact: true }).click();
+          await page.getByText("Cap. 1 · 2 / 2").waitFor();
+          await page.getByRole("button", { name: "Página anterior" }).click({ position: { x: 10, y: 90 } });
           await page.getByText("Cap. 1 · 1 / 2").waitFor();
           await page.waitForFunction(() => document.querySelector('[data-od-id="rtl-reader"] img')?.complete);
           await page.waitForTimeout(3000);
