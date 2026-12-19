@@ -155,8 +155,9 @@ async function probar() {
               total: lista.length,
               junto: lista.some(b => b.getAttribute("aria-label") === "Regresamos a casa"),
               pequeno: rects[3].width / capa.clientWidth,
-              completo: lista.every(b => b.querySelector("svg text") && !b.textContent.includes("文")) &&
-                [...lista[4].querySelectorAll("text")].map(t => t.textContent).join(" ").replace(/- /g, "") === lista[4].ariaLabel,
+              completo: lista.every(b => getComputedStyle(b).backgroundColor === "rgba(0, 0, 0, 0)" &&
+                b.querySelector("svg text") && !b.textContent.includes("文") &&
+                [...b.querySelectorAll("text")].map(t => t.textContent).join(" ") === b.ariaLabel),
               solapados: rects.some((r,i) => rects.slice(i+1).some(s =>
                 Math.min(r.right,s.right) - Math.max(r.left,s.left) > 0.1 &&
                 Math.min(r.bottom,s.bottom) - Math.max(r.top,s.top) > 0.1)),

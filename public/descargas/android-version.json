@@ -1,14 +1,14 @@
 {
-  "versionCode": 37,
-  "versionName": "1.9.24",
-  "date": "2026-12-18",
+  "versionCode": 38,
+  "versionName": "1.9.25",
+  "date": "2026-12-19",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "46A1F974393390B788E8881A1B20FC415DEAEAC02C45E7BA9443D8DED84698BF",
-  "sizeMb": 33,
+  "sha256": "E2DDF5562F0C8B4095BDA3861BDDF454BF7F619799A55EF5E73914BE29F60D00",
+  "sizeMb": 35.3,
   "changes": [
-    "Traducción automática al español para todas las cuentas desde los ajustes del lector.",
-    "Elegí inglés, japonés, coreano o chino. La primera descarga de modelos requiere Wi-Fi y Servicios de Google Play.",
-    "Los textos traducidos se guardan en el dispositivo. Tocá una traducción para ver el original."
+    "El lector reúne las líneas de diálogo antes de traducir y revisa frases que quedan en inglés.",
+    "Mejoras para letras pequeñas y páginas largas. Las traducciones se muestran sin recuadro blanco.",
+    "La primera descarga de modelos requiere Wi-Fi y Servicios de Google Play."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"
 }

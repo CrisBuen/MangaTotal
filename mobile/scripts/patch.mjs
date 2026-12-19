@@ -14,6 +14,7 @@ if (variante !== "local" && variante !== "play") {
 const traductor = "android/app/src/main/java/app/mangatotal/android/TraduccionPlugin.java";
 const copias = [
   ["patches/TraduccionPlugin.java", traductor],
+  ["patches/Dialogo.java", "android/app/src/main/java/app/mangatotal/android/Dialogo.java"],
   ["patches/ActualizacionPlugin.java", "android/app/src/main/java/app/mangatotal/android/ActualizacionPlugin.java"],
   ["patches/ActualizacionServicio.java", "android/app/src/main/java/app/mangatotal/android/ActualizacionServicio.java"],
   [
@@ -62,6 +63,7 @@ gradleBase = gradleBase.trimEnd() + `
 android { packaging { jniLibs { useLegacyPackaging = true } } }
 dependencies {
     implementation 'com.google.mlkit:translate:17.0.3'
+    implementation 'com.google.mlkit:language-id:17.0.6'
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.2'
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1'
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1'

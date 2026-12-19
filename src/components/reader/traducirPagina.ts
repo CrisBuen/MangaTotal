@@ -1,8 +1,9 @@
 import { cargarImagenNativa, esImagenNativaSoportada } from "@/lib/imagenFuenteNativa";
+import { installedVersionCode } from "@/lib/appVersion";
 
 export type Bloque = { x: number; y: number; w: number; h: number; texto: string };
 type Motor = {
-  procesar(p: { idioma: string; imagen: string }): Promise<{ bloques: Bloque[] }>;
+  procesar(p: { idioma: string; imagen: string }): Promise<{ bloques: Bloque[]; parcial?: boolean }>;
   liberar(): Promise<void>;
 };
 
@@ -16,14 +17,55 @@ export type Franja = {
   img: HTMLImageElement; src: string; y: number; alto: number; ancho: number; total: number;
 };
 
+const medidas = new WeakMap<HTMLImageElement, Franja[]>();
+
+// En tiras largas, buscar una separación de viñetas cerca del corte. Se
+// muestrea una miniatura una sola vez, sin guardar la imagen del capítulo.
+function cortes(img: HTMLImageElement, total: number) {
+  const paso = Math.ceil(total / Math.ceil(total / 1800));
+  const limites = [0];
+  for (let y = paso; y < total; y += paso) limites.push(y);
+  limites.push(total);
+  if (limites.length < 3) return limites;
+  const muestra = document.createElement("canvas");
+  muestra.width = 160;
+  muestra.height = Math.min(8192, Math.ceil(total / 3));
+  const ctx = muestra.getContext("2d");
+  if (!ctx) return limites;
+  try {
+    ctx.drawImage(img, 0, 0, muestra.width, muestra.height);
+    const datos = ctx.getImageData(0, 0, muestra.width, muestra.height).data;
+    const escala = muestra.height / total;
+    for (let i = 1; i < limites.length - 1; i++) {
+      const centro = limites[i];
+      let mejor = Infinity;
+      for (let y = centro - 112; y <= centro + 112; y += 3) {
+        let coste = Math.abs(centro - y) * 0.4;
+        for (let fila = -3; fila <= 3; fila++) {
+          const inicio = (Math.round(y * escala) + fila) * muestra.width * 4;
+          for (let x = inicio + 4; x < inicio + muestra.width * 4; x += 4) {
+            coste += Math.abs(datos[x + 1] - datos[x - 3]);
+          }
+        }
+        if (coste < mejor) { mejor = coste; limites[i] = y; }
+      }
+    }
+  } catch { /* El CDN puede impedir inspeccionar píxeles antes del puente nativo. */ }
+  return limites;
+}
+
 export function franjas(img: HTMLImageElement) {
+  const previa = medidas.get(img);
+  if (previa?.[0]?.src === img.currentSrc) return previa;
   const ancho = Math.min(1200, img.naturalWidth);
   const total = Math.round(img.naturalHeight * ancho / img.naturalWidth);
-  const paso = Math.ceil(total / Math.ceil(total / 1800));
+  const limites = cortes(img, total);
   const lista: Franja[] = [];
-  for (let y = 0; y < total; y += paso) {
-    lista.push({ img, src: img.currentSrc, y, alto: Math.min(paso, total - y), ancho, total });
+  for (let i = 1; i < limites.length; i++) {
+    const y = limites[i - 1];
+    lista.push({ img, src: img.currentSrc, y, alto: limites[i] - y, ancho, total });
   }
+  medidas.set(img, lista);
   return lista;
 }
 
@@ -31,7 +73,8 @@ export function franjas(img: HTMLImageElement) {
 // el blob temporal o la numeración. Nunca guardar la imagen ni el original.
 async function clave(blob: Blob, idioma: string) {
   const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  return location.origin + "/__ocr__/" + idioma + "/" +
+  const version = installedVersionCode() >= 38 ? "dialogos-v2/" : "";
+  return location.origin + "/__ocr__/" + version + idioma + "/" +
     Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -66,9 +109,9 @@ export async function traducir(f: Franja, idioma: string, cuenta: number, signal
     lector.readAsDataURL(blob);
   });
   signal.throwIfAborted();
-  const { bloques } = await motor()!.procesar({ idioma, imagen });
+  const { bloques, parcial } = await motor()!.procesar({ idioma, imagen });
   signal.throwIfAborted();
-  if (cache) {
+  if (cache && bloques.length && !parcial) {
     try {
       const json = JSON.stringify(bloques);
       if (json.length <= 32000) {

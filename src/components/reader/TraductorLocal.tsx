@@ -39,9 +39,10 @@ function Texto({ capa, idioma }: { capa: Capa; idioma: string }) {
           className="pointer-events-auto absolute overflow-hidden border-0 p-0 text-black"
           style={{ left: b.x * escalaX, top: b.y * escalaY, width: w, height: h,
             minHeight: 0, minWidth: 0, opacity: ampliado === i ? 0 : 1,
-            background: ajuste ? "white" : "transparent" }}>
+            background: "transparent" }}>
           {ajuste ? <svg aria-hidden="true" width="100%" height="100%" className="block"
-            viewBox={`0 0 ${w} ${h}`} fill="#111" fontFamily="sans-serif" fontWeight="600" fontSize={ajuste.tam}>
+            viewBox={`0 0 ${w} ${h}`} fill="#111" fontFamily="sans-serif" fontWeight="600" fontSize={ajuste.tam}
+            stroke="white" strokeWidth={ajuste.tam * 0.34} strokeLinejoin="round" paintOrder="stroke fill">
             {ajuste.lineas.map((linea, n) => <text key={n} x={w / 2} textAnchor="middle"
               y={h / 2 + (n - (ajuste.lineas.length - 1) / 2) * ajuste.tam * 1.12 + ajuste.tam * 0.34}>
               {linea}
@@ -81,11 +82,11 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
     let hechas: Capa[] = [];
     let ocupado = false;
     let temporizador = 0;
-    let fallos = 0;
+    const fallos = new WeakMap<Franja, number>();
 
     // El lector decide qué páginas cargar. No se fuerza la precarga de imágenes.
     function programar() {
-      if (signal.aborted || document.hidden || ocupado || fallos >= 2) return;
+      if (signal.aborted || document.hidden || ocupado) return;
       window.clearTimeout(temporizador);
       temporizador = window.setTimeout(procesar, 100);
     }
@@ -115,7 +116,7 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
       try {
         const bloques = await traducir(f, idioma, cuenta, signal);
         if (signal.aborted) return;
-        fallos = 0;
+        fallos.delete(f);
         if (f.img.isConnected && f.img.currentSrc === f.src) {
           hechas = [...hechas, { ...f, bloques }];
           pintar(hechas);
@@ -123,8 +124,10 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
         avisar(bloques.length ? "Tocá un texto para ver el original y ampliar las traducciones pequeñas." : "Sin texto traducible en la última franja.");
       } catch (err) {
         if (signal.aborted) return;
-        fallos++;
-        hechas.push({ ...f, bloques: [] });
+        // Un error en una imagen no debe detener el resto del capítulo.
+        const intentos = (fallos.get(f) ?? 0) + 1;
+        fallos.set(f, intentos);
+        if (intentos >= 2) hechas = [...hechas, { ...f, bloques: [] }];
         avisar(err instanceof Error ? err.message : "Revisá el Wi-Fi y los Servicios de Google Play.");
       } finally {
         ocupado = false;

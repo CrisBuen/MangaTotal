@@ -11,7 +11,7 @@ function unir(a: Grupo, b: Grupo, vertical: boolean): Grupo {
   return {
     x, y, w: Math.max(a.x + a.w, b.x + b.w) - x,
     h: Math.max(a.y + a.h, b.y + b.h) - y,
-    partes, texto: [...new Set(partes.map(p => p.texto))].join(" "),
+    partes, texto: partes.map(p => p.texto).join(" "),
   };
 }
 
@@ -66,27 +66,10 @@ export function componer(texto: string, ancho: number, alto: number) {
   medidor ??= document.createElement("canvas").getContext("2d");
   if (!medidor) return null;
   medidor.font = "600 100px sans-serif";
-  const palabras: string[] = [];
-  const largos: number[] = [];
-  // En recuadros diminutos partir cada palabra a 6 px producía más guiones
-  // que texto. Estimar primero la escala a la que cabrá el párrafo.
-  const base = Math.min(6, Math.sqrt(ancho * alto / (texto.length * 0.75)), alto / 1.2);
-  const limite = ancho * 94 / base;
-  // Solo partir palabras que ni siquiera caben enteras a la escala mínima.
-  // Evitar una letra aislada al final de cada línea en columnas muy estrechas.
-  for (const palabra of texto.split(/\s+/)) {
-    let resto = palabra;
-    while (resto.length > 4 && medidor.measureText(resto).width > limite) {
-      let corte = Math.min(resto.length - 2, Math.ceil(limite / 20));
-      while (corte > 2 && medidor.measureText(resto.slice(0, corte) + "-").width > limite) corte--;
-      const parte = resto.slice(0, corte) + "-";
-      palabras.push(parte);
-      largos.push(medidor.measureText(parte).width / 100);
-      resto = resto.slice(corte);
-    }
-    palabras.push(resto);
-    largos.push(medidor.measureText(resto).width / 100);
-  }
+  // Partir palabras por número de letras inventaba guiones en mitad de las
+  // sílabas. Conservar palabras completas y permitir ampliar al tocar.
+  const palabras = texto.split(/\s+/);
+  const largos = palabras.map(p => medidor!.measureText(p).width / 100);
   const espacio = medidor.measureText(" ").width / 100;
   const maximo = Math.min(14, alto * 0.8, 5 + Math.sqrt(ancho * alto) * 0.11);
   const disponible = ancho * 0.94;
