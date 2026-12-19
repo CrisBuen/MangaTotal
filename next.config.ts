@@ -82,6 +82,15 @@ const nextConfig: NextConfig = {
           { key: "X-DNS-Prefetch-Control", value: "off" },
         ],
       },
+      // Bergamot compila WebAssembly en Android sin habilitar eval de JavaScript.
+      {
+        source: "/(.*)",
+        has: [{ type: "header", key: "user-agent", value: ".*MangaTotalApp/[0-9]+.*" }],
+        headers: [{
+          key: "Content-Security-Policy",
+          value: contentSecurityPolicy.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"),
+        }],
+      },
     ];
   },
 };

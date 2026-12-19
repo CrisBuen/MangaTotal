@@ -15,6 +15,7 @@
     "patch:play": "node scripts/patch.mjs --variant play"
   },
   "devDependencies": {
+    "@browsermt/bergamot-translator": "0.4.9",
     "@capacitor/cli": "^8.0.0"
   },
   "dependencies": {

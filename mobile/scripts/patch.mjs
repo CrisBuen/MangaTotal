@@ -15,6 +15,7 @@ const traductor = "android/app/src/main/java/app/mangatotal/android/TraduccionPl
 const copias = [
   ["patches/TraduccionPlugin.java", traductor],
   ["patches/Dialogo.java", "android/app/src/main/java/app/mangatotal/android/Dialogo.java"],
+  ["patches/ModeloLocal.java", "android/app/src/main/java/app/mangatotal/android/ModeloLocal.java"],
   ["patches/ActualizacionPlugin.java", "android/app/src/main/java/app/mangatotal/android/ActualizacionPlugin.java"],
   ["patches/ActualizacionServicio.java", "android/app/src/main/java/app/mangatotal/android/ActualizacionServicio.java"],
   [
@@ -35,6 +36,12 @@ const copias = [
 for (const [origen, destino] of copias) {
   fs.copyFileSync(origen, destino);
   console.log("aplicado:", destino);
+}
+// El código ejecutable se distribuye dentro del APK, nunca desde la red.
+const motor = "android/app/src/main/assets/bergamot";
+fs.mkdirSync(motor, { recursive: true });
+for (const archivo of ["translator-worker.js", "bergamot-translator-worker.js", "bergamot-translator-worker.wasm"]) {
+  fs.copyFileSync("node_modules/@browsermt/bergamot-translator/worker/" + archivo, motor + "/" + archivo);
 }
 await aplicarIconos();
 

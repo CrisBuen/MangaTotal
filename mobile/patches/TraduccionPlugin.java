@@ -45,6 +45,46 @@ public class TraduccionPlugin extends Plugin {
     private Translator ingles;
     private LanguageIdentifier idiomas;
     private String origen;
+    private boolean puente;
+
+    // El color dominante en el borde de cada línea permite limpiar solo
+    // esa línea. Si hay dibujo o trama compleja, evitar pintar un parche.
+    private String fondo(Bitmap foto, Dialogo l, int ancho, int alto) {
+        int a = foto.getWidth(), h = foto.getHeight();
+        int x0 = Math.max(0, Math.min(a-1, (l.x-1)*a/ancho));
+        int x1 = Math.max(0, Math.min(a-1, (l.x+l.w+1)*a/ancho));
+        int y0 = Math.max(0, Math.min(h-1, (l.y-1)*h/alto));
+        int y1 = Math.max(0, Math.min(h-1, (l.y+l.h+1)*h/alto));
+        int[] colores = new int[48];
+        for (int i=0; i<12; i++) {
+            int x = x0+(x1-x0)*i/11, y = y0+(y1-y0)*i/11;
+            colores[4*i] = foto.getPixel(x, y0);
+            colores[4*i+1] = foto.getPixel(x, y1);
+            colores[4*i+2] = foto.getPixel(x0, y);
+            colores[4*i+3] = foto.getPixel(x1, y);
+        }
+        java.util.Arrays.sort(colores);
+        int c = colores[24], iguales = 0;
+        for (int color : colores) {
+            int diferencia = 0;
+            for (int k=0; k<24; k+=8) diferencia += Math.abs(((color>>k)&255)-((c>>k)&255));
+            if (diferencia < 65) iguales++;
+        }
+        return iguales >= 26 ? String.format(Locale.ROOT, "#%06x", c & 0xffffff) : "";
+    }
+
+    @PluginMethod
+    public void modelo(PluginCall call) {
+        cola.execute(() -> {
+            try {
+                JSObject datos = new JSObject();
+                datos.put("directorio", ModeloLocal.preparar(getContext()));
+                call.resolve(datos);
+            } catch (Exception e) {
+                call.reject("Bergamot no disponible. Comprobá el Wi-Fi y el espacio libre.");
+            }
+        });
+    }
 
     private void cerrar() {
         if (detector != null) detector.close();
@@ -58,9 +98,10 @@ public class TraduccionPlugin extends Plugin {
         origen = null;
     }
 
-    private void preparar(String idioma) throws Exception {
-        if (idioma.equals(origen)) return;
+    private void preparar(String idioma, boolean intermedio) throws Exception {
+        if (idioma.equals(origen) && puente == intermedio) return;
         cerrar();
+        puente = intermedio;
         switch (idioma) {
             case "ja": detector = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build()); break;
             case "ko": detector = TextRecognition.getClient(new KoreanTextRecognizerOptions.Builder().build()); break;
@@ -68,8 +109,12 @@ public class TraduccionPlugin extends Plugin {
             case "en": detector = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS); break;
             default: throw new IllegalArgumentException();
         }
+        if (puente && "en".equals(idioma)) {
+            origen = idioma;
+            return;
+        }
         traductor = Translation.getClient(new TranslatorOptions.Builder()
-            .setSourceLanguage(idioma).setTargetLanguage(TranslateLanguage.SPANISH).build());
+            .setSourceLanguage(idioma).setTargetLanguage(puente ? TranslateLanguage.ENGLISH : TranslateLanguage.SPANISH).build());
         Tasks.await(traductor.downloadModelIfNeeded(new DownloadConditions.Builder().requireWifi().build()), 120, TimeUnit.SECONDS);
         origen = idioma;
         idiomas = LanguageIdentification.getClient();
@@ -97,6 +142,10 @@ public class TraduccionPlugin extends Plugin {
     }
 
     private String traducir(String original) throws Exception {
+        if (puente) {
+            if ("en".equals(origen) || esIngles(original)) return original;
+            return Tasks.await(traductor.translate(original), 15, TimeUnit.SECONDS).trim();
+        }
         Translator elegido = traductor;
         if (!"en".equals(origen) && !Dialogo.oriental(original)) {
             try { if (esIngles(original)) elegido = desdeIngles(); }
@@ -138,7 +187,7 @@ public class TraduccionPlugin extends Plugin {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opciones);
                 if (opciones.outWidth < 1 || opciones.outHeight < 1 ||
                     opciones.outWidth > 1280 || opciones.outHeight > 2048) throw new IllegalArgumentException();
-                preparar(idioma);
+                preparar(idioma, call.getBoolean("intermedio", false));
                 bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 // Ampliar páginas de baja resolución solo para el OCR. El lector
                 // sigue usando el original y las coordenadas vuelven a su escala.
@@ -153,19 +202,31 @@ public class TraduccionPlugin extends Plugin {
                 JSArray bloques = new JSArray();
                 List<Dialogo> partes = new ArrayList<>();
                 for (Text.TextBlock bloque : texto.getTextBlocks()) {
-                    Rect r = bloque.getBoundingBox();
-                    String original = bloque.getText().trim();
-                    if (r == null || r.isEmpty() || original.codePoints().noneMatch(Character::isLetter)) continue;
-                    float sx = (float) ancho / bitmap.getWidth(), sy = (float) alto / bitmap.getHeight();
-                    partes.add(new Dialogo(Math.round(r.left*sx), Math.round(r.top*sy),
-                        Math.round(r.width()*sx), Math.round(r.height()*sy), original));
+                    // Un bloque puede abarcar varios globos. Conservar la geometría
+                    // de cada renglón, incluso cuando forman una sola frase.
+                    for (Text.Line linea : bloque.getLines()) {
+                        Rect r = linea.getBoundingBox();
+                        String original = linea.getText().trim();
+                        if (r == null || r.isEmpty() || original.codePoints().noneMatch(Character::isLetter)) continue;
+                        float sx = (float) ancho / bitmap.getWidth(), sy = (float) alto / bitmap.getHeight();
+                        partes.add(new Dialogo(Math.round(r.left*sx), Math.round(r.top*sy),
+                            Math.round(r.width()*sx), Math.round(r.height()*sy), original));
+                    }
                 }
                 boolean parcial = false;
                 for (Dialogo d : Dialogo.agrupar(partes, idioma)) {
                     try {
                         String resultado = traducir(d.texto);
-                        if (resultado.equalsIgnoreCase(d.texto)) continue;
+                        if (resultado.isEmpty() || (!puente && resultado.equalsIgnoreCase(d.texto))) continue;
                         JSObject b = new JSObject();
+                        JSArray lineas = new JSArray();
+                        for (Dialogo l : d.lineas) {
+                            JSArray zona = new JSArray();
+                            zona.put(l.x); zona.put(l.y); zona.put(l.w); zona.put(l.h);
+                            zona.put(fondo(bitmap, l, ancho, alto));
+                            lineas.put(zona);
+                        }
+                        b.put("lineas", lineas);
                         b.put("x", d.x);
                         b.put("y", d.y);
                         b.put("w", d.w);

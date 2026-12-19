@@ -21,7 +21,7 @@ export function distribuir(bloques: Bloque[], ancho: number, alto: number, verti
     const x = Math.max(0, b.x), y = Math.max(0, b.y);
     const w = Math.min(ancho, b.x + b.w) - x, h = Math.min(alto, b.y + b.h) - y;
     if (w <= 0 || h <= 0 || !b.texto.trim()) continue;
-    const parte = { x, y, w, h, texto: b.texto.trim() };
+    const parte = { ...b, x, y, w, h, texto: b.texto.trim() };
     grupos.push({ ...parte, partes: [parte] });
   }
 

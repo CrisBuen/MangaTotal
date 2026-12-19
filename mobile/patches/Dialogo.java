@@ -8,6 +8,7 @@ import java.util.Locale;
 final class Dialogo {
     final int x, y, w, h;
     final String texto;
+    final List<Dialogo> lineas = new ArrayList<>();
 
     Dialogo(int x, int y, int w, int h, String texto) {
         this.x = x;
@@ -44,7 +45,7 @@ final class Dialogo {
                 dy >= 0.75 * Math.max(h, b.h) && h > 2 * w && b.h > 2 * b.w;
         }
         // La coincidencia del centro impide unir diálogos de viñetas contiguas.
-        return dy <= 0 && -dy <= 0.48 * Math.min(h, b.h) &&
+        return dy <= 0.22 * Math.min(h, b.h) && -dy <= 0.65 * Math.min(h, b.h) &&
             dx >= 0.8 * Math.min(w, b.w) && Math.abs(2*x+w-2*b.x-b.w) < 0.45 * Math.max(w,b.w) &&
             Math.max(h,b.h) <= 1.9 * Math.min(h,b.h) && !texto.trim().matches("(?s).*[.!?。！？]$");
     }
@@ -65,10 +66,13 @@ final class Dialogo {
                 Dialogo prev = lista.get(i);
                 int izq = prev.x, arriba = prev.y, der = izq + prev.w, abajo = arriba + prev.h;
                 StringBuilder s = new StringBuilder(prev.texto);
+                List<Dialogo> unidas = new ArrayList<>();
+                unidas.add(prev);
                 for (int j = i+1; j < lista.size() && s.length() < 600; j++) {
                     Dialogo d = lista.get(j);
                     if (usada[j] || !prev.continua(d, vertical)) continue;
                     usada[j] = true;
+                    unidas.add(d);
                     s.append('\n').append(d.texto);
                     izq = Math.min(izq, d.x);
                     arriba = Math.min(arriba, d.y);
@@ -76,7 +80,9 @@ final class Dialogo {
                     abajo = Math.max(abajo, d.y+d.h);
                     prev = d;
                 }
-                salida.add(new Dialogo(izq, arriba, der-izq, abajo-arriba, normalizar(s.toString())));
+                Dialogo grupo = new Dialogo(izq, arriba, der-izq, abajo-arriba, normalizar(s.toString()));
+                grupo.lineas.addAll(unidas);
+                salida.add(grupo);
             }
         }
         return salida;

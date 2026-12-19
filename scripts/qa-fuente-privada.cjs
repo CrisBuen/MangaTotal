@@ -61,12 +61,17 @@ async function probar() {
       if (id) await context.addCookies([{ url, name: "lector_total_session",
         value: await sealData({ userId: id, isAdmin: true, sessionVersion: 1 }, { password: process.env.SESSION_SECRET }) }]);
       // Simular solo el puente de ML Kit. El lector, Canvas y la caché son reales.
-      await context.addInitScript(() => {
+      const real = Boolean(process.env.BERGAMOT_DIR);
+      await context.addInitScript(real => {
         window.procesadas = 0;
         window.Capacitor = { Plugins: { Traduccion: {
-          procesar: async ({ idioma, imagen }) => {
+          procesar: async ({ idioma, imagen, intermedio }) => {
             if (!["en", "ja", "ko", "zh"].includes(idioma) || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
             window.procesadas++;
+            if (intermedio) return { bloques: [
+              { x: 60, y: 100, w: 200, h: 135, texto: "Can you give me a hand?",
+                lineas: [[65,100,190,60,"#ffffff"],[95,175,140,60,"#ffffff"]] }
+            ] };
             return { bloques: [
               { x: 80, y: 100, w: 120, h: 50, texto: "Hola" },
               { x: 415, y: 100, w: 34, h: 290, texto: "a casa" },
@@ -80,11 +85,21 @@ async function probar() {
           },
           liberar: async () => {},
         } } };
-      });
+        if (real) {
+          window.Capacitor.convertFileSrc = p => location.origin + "/_capacitor_file_" + p;
+          window.Capacitor.Plugins.Traduccion.modelo = async () => ({ directorio: "/prueba" });
+        }
+      }, real);
       let solicitudes = 0;
       await context.route("**/*", route => {
         const u = new URL(route.request().url());
         if (u.origin === url) {
+          if (real && u.pathname.startsWith("/_capacitor_file_/prueba/")) {
+            const archivo = u.pathname.split("/").pop();
+            const raiz = archivo.endsWith(".bin") ? process.env.BERGAMOT_DIR :
+              "mobile/node_modules/@browsermt/bergamot-translator/worker";
+            return route.fulfill({ path: require("node:path").join(raiz, archivo) });
+          }
           if (u.pathname === "/api/auth/me") return route.fulfill({ json: { id, show_adult_content: true } });
           if (u.pathname === "/api/externo/series") return route.fulfill({ json: { series: [], total: 0 } });
           if (u.pathname.startsWith("/api/")) return route.fulfill({ json: [] });
@@ -146,6 +161,21 @@ async function probar() {
         await page.getByRole("button", { name: "Ajustes de lectura" }).click();
         const idioma = page.getByLabel("Traducir al español");
         if (movil) {
+          if (real) {
+            await idioma.selectOption("en");
+            const frase = page.locator('[data-traduccion] button[aria-label*="echarme una mano"]').first();
+            await frase.waitFor({timeout: 30000}).catch(async error => {
+              console.error(await page.locator('section:has(select[aria-label]), section:has(input[type="checkbox"])').allTextContents(),
+                await page.locator("[data-traduccion] button").evaluateAll(lista => lista.map(b => b.ariaLabel)));
+              throw error;
+            });
+            assert.equal(await frase.locator("rect").count(), 2);
+            console.log("Bergamot real:", await frase.getAttribute("aria-label"));
+            await idioma.selectOption("");
+            await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
+            await page.getByLabel("Usar Bergamot").uncheck();
+            await page.evaluate(() => { window.procesadas = 0; });
+          }
           await idioma.selectOption("ja");
           await page.locator("[data-traduccion] button").first().waitFor();
           const cajas = await page.locator("[data-traduccion]").first().evaluate(capa => {

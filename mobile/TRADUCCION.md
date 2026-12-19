@@ -32,3 +32,25 @@ Después de next build, scripts/qa-fuente-privada.cjs simula el motor en
 Edge para verificar el lector y la caché. Probar en Android real la descarga
 inicial, la lectura sin conexión con modelos instalados y el rendimiento
 en tiras largas. La detección de globos y el ajuste del texto son aproximados.
+
+## Motor de traducción desde la versión 1.9.26
+
+El APK incluye [Bergamot 0.4.9](https://github.com/browsermt/bergamot-translator)
+con licencia [MPL-2.0](https://www.mozilla.org/MPL/2.0/). Los archivos del
+motor proceden del paquete @browsermt/bergamot-translator fijado en el lockfile.
+El adaptador en src/components/reader/bergamot.ts le entrega las dependencias
+locales desde Capacitor. Si se actualiza el paquete hay que verificar y renovar
+las huellas y cambiar la carpeta de versión en ModeloLocal.java.
+
+Con la traducción activa y Bergamot seleccionado, ModeloLocal descarga por Wi-Fi
+los tres archivos del par en-es del registro de Bergamot (21 MB en total).
+Se guardan en el directorio privado sin respaldo y se validan antes de usarlos.
+Para japonés, chino y coreano, ML Kit genera el texto intermedio en inglés.
+Si no se puede usar Bergamot, el lector vuelve al traductor anterior.
+El marcador de caché distingue ambos motores. El OCR entrega las coordenadas
+de cada línea y una muestra del color del fondo. Las zonas de color irregular
+se dejan sin cubrir para preservar el dibujo.
+
+Para probar el motor real en Edge, configurar BERGAMOT_DIR con una carpeta que
+contenga vocab.bin, lex.bin y model.bin verificados con las huellas que figuran
+en ModeloLocal.java. La prueba sigue simulando la detección de texto de Android.

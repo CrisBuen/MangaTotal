@@ -16,6 +16,12 @@ public class PruebaDialogo {
         comprobar(lineas.size() == 2, "Globos independientes");
         comprobar(lineas.get(0).texto.equals("Are you coming tomorrow?"), "Orden horizontal");
         comprobar(lineas.get(0).h == 70, "Altura conjunta");
+        List<Dialogo> globo = Dialogo.agrupar(Arrays.asList(
+            new Dialogo(45, 12, 45, 24, "CAN"),
+            new Dialogo(9, 33, 115, 23, "YOU GIVE"),
+            new Dialogo(12, 59, 110, 25, "ME A HAND?")), "en");
+        comprobar(globo.size() == 1 && globo.get(0).texto.equals("Can you give me a hand?"), "Diálogo completo");
+        comprobar(globo.get(0).lineas.size() == 3 && globo.get(0).lineas.get(0).w == 45, "Fondo por línea");
         comprobar(Dialogo.normalizar("A trans-\nlation.").equals("A translation."), "Guion de final de línea");
         comprobar(Dialogo.normalizar("One-way ticket").equals("One-way ticket"), "Guion interior");
         comprobar(Dialogo.normalizar("你好\n世界").equals("你好世界"), "Chino sin espacios");

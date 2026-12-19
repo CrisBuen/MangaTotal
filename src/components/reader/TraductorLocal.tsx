@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { componer, distribuir } from "./ajusteTraduccion";
 import { createPortal } from "react-dom";
+import { iniciarBergamot } from "./bergamot";
 import { franjas, motor, nombreCache, traducir, type Bloque, type Franja } from "./traducirPagina";
 
 const idiomas = { en: "Inglés", ja: "Japonés", ko: "Coreano", zh: "Chino" };
@@ -43,6 +44,10 @@ function Texto({ capa, idioma }: { capa: Capa; idioma: string }) {
           {ajuste ? <svg aria-hidden="true" width="100%" height="100%" className="block"
             viewBox={`0 0 ${w} ${h}`} fill="#111" fontFamily="sans-serif" fontWeight="600" fontSize={ajuste.tam}
             stroke="white" strokeWidth={ajuste.tam * 0.34} strokeLinejoin="round" paintOrder="stroke fill">
+            {b.partes.flatMap(p => p.lineas ?? []).map(([x, top, anchoLinea, altoLinea, color], j) =>
+              color && <rect key={"linea" + j} stroke="none" fill={color}
+                x={(x - b.x - 1) * escalaX} y={(top - b.y - 1) * escalaY}
+                width={(anchoLinea + 2) * escalaX} height={(altoLinea + 2) * escalaY} rx="1" />)}
             {ajuste.lineas.map((linea, n) => <text key={n} x={w / 2} textAnchor="middle"
               y={h / 2 + (n - (ajuste.lineas.length - 1) / 2) * ajuste.tam * 1.12 + ajuste.tam * 0.34}>
               {linea}
@@ -71,13 +76,22 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
   const [estado, avisar] = useState("");
   const [intento, reintentar] = useState(0);
   const disponible = !!motor()?.procesar;
+  const compatible = !!motor()?.modelo;
+  const [mejorado, cambiarMotor] = useState(() => {
+    try { return localStorage.getItem(clave + ":motor") !== "basico"; }
+    catch { return true; }
+  });
+  const [respaldo, avisarRespaldo] = useState(false);
 
   useEffect(() => {
     pintar([]);
+    avisarRespaldo(false);
     avisar("");
     if (!disponible || !idioma) return;
     const control = new AbortController();
     const { signal } = control;
+    let alternativo: Awaited<ReturnType<typeof iniciarBergamot>> | undefined;
+    let preparar = compatible && mejorado;
     const proximas = new Set<HTMLImageElement>();
     let hechas: Capa[] = [];
     let ocupado = false;
@@ -114,7 +128,19 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
       const f = siguiente.f;
       avisar("Preparando modelos y traducción…");
       try {
-        const bloques = await traducir(f, idioma, cuenta, signal);
+        if (preparar) {
+          preparar = false;
+          avisar("Preparando Bergamot en el dispositivo…");
+          try {
+            const { directorio } = await motor()!.modelo!();
+            signal.throwIfAborted();
+            alternativo = await iniciarBergamot(directorio, signal);
+          } catch {
+            if (signal.aborted) return;
+            avisarRespaldo(true);
+          }
+        }
+        const bloques = await traducir(f, idioma, cuenta, signal, alternativo);
         if (signal.aborted) return;
         fallos.delete(f);
         if (f.img.isConnected && f.img.currentSrc === f.src) {
@@ -124,6 +150,10 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
         avisar(bloques.length ? "Tocá un texto para ver el original y ampliar las traducciones pequeñas." : "Sin texto traducible en la última franja.");
       } catch (err) {
         if (signal.aborted) return;
+        if (alternativo) {
+          alternativo = undefined;
+          avisarRespaldo(true);
+        }
         // Un error en una imagen no debe detener el resto del capítulo.
         const intentos = (fallos.get(f) ?? 0) + 1;
         fallos.set(f, intentos);
@@ -169,7 +199,7 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
       clearTimeout(temporizador);
       void motor()?.liberar().catch(() => {});
     };
-  }, [cuenta, disponible, idioma, intento]);
+  }, [cuenta, disponible, idioma, intento, mejorado, compatible]);
 
   if (!disponible) return null;
   return <section className="mt-4 border-t border-line pt-3 text-sm">
@@ -183,7 +213,16 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
         {Object.entries(idiomas).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
       </select>
     </label>
-    <p className="mt-2 text-xs text-subtle">Traducción automática de Google · Primera descarga con Wi-Fi. Seleccioná el idioma del original.</p>
+    {compatible && <label className="mt-2 flex min-h-11 items-center gap-2">
+      <input type="checkbox" checked={mejorado} onChange={e => {
+        cambiarMotor(e.target.checked);
+        try { localStorage.setItem(clave + ":motor", e.target.checked ? "bergamot" : "basico"); } catch { /* Solo esta sesión. */ }
+      }} />
+      Usar Bergamot · 21 MB por Wi-Fi
+    </label>}
+    <p className="mt-2 text-xs text-subtle">{respaldo ? "Bergamot no disponible. Se usa Google ML Kit. " :
+      compatible && mejorado ? "Bergamot traduce del inglés al español. Para otros idiomas, Google ML Kit traduce primero al inglés. " :
+      "Traducción automática de Google. "}Primera descarga con Wi-Fi.</p>
     <p role="status" className="mt-1 text-xs text-accent-ink">{estado}</p>
     <div className="flex justify-between">
       <button className="min-h-11 text-xs" onClick={async () => {

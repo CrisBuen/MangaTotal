@@ -1,13 +1,13 @@
 {
-  "versionCode": 38,
-  "versionName": "1.9.25",
+  "versionCode": 39,
+  "versionName": "1.9.26",
   "date": "2026-12-19",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "E2DDF5562F0C8B4095BDA3861BDDF454BF7F619799A55EF5E73914BE29F60D00",
-  "sizeMb": 35.3,
+  "sha256": "7D77FF7FC99F5B7FFDEEE39C530574F8BE0940FEAC9495C8A653AF65F7FCDFF1",
+  "sizeMb": 37.2,
   "changes": [
-    "El lector reúne las líneas de diálogo antes de traducir y revisa frases que quedan en inglés.",
-    "Mejoras para letras pequeñas y páginas largas. Las traducciones se muestran sin recuadro blanco.",
+    "Nuevo motor local Bergamot para traducir del inglés al español. Descarga inicial de 21 MB por Wi-Fi.",
+    "El lector adapta el fondo a cada renglón del diálogo. Tocá para ver el original.",
     "La primera descarga de modelos requiere Wi-Fi y Servicios de Google Play."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"

@@ -1,9 +1,11 @@
 import { cargarImagenNativa, esImagenNativaSoportada } from "@/lib/imagenFuenteNativa";
 import { installedVersionCode } from "@/lib/appVersion";
 
-export type Bloque = { x: number; y: number; w: number; h: number; texto: string };
+export type Bloque = { x: number; y: number; w: number; h: number; texto: string;
+  lineas?: [number, number, number, number, string][] };
 type Motor = {
-  procesar(p: { idioma: string; imagen: string }): Promise<{ bloques: Bloque[]; parcial?: boolean }>;
+  procesar(p: { idioma: string; imagen: string; intermedio?: boolean }): Promise<{ bloques: Bloque[]; parcial?: boolean }>;
+  modelo?(): Promise<{ directorio: string }>;
   liberar(): Promise<void>;
 };
 
@@ -73,12 +75,13 @@ export function franjas(img: HTMLImageElement) {
 // el blob temporal o la numeración. Nunca guardar la imagen ni el original.
 async function clave(blob: Blob, idioma: string) {
   const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  const version = installedVersionCode() >= 38 ? "dialogos-v2/" : "";
+  const version = installedVersionCode() >= 39 ? "dialogos-v3/" : installedVersionCode() >= 38 ? "dialogos-v2/" : "";
   return location.origin + "/__ocr__/" + version + idioma + "/" +
     Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function traducir(f: Franja, idioma: string, cuenta: number, signal: AbortSignal) {
+export async function traducir(f: Franja, idioma: string, cuenta: number, signal: AbortSignal,
+  alternativo?: (frases: string[]) => Promise<string[]>) {
   const lienzo = document.createElement("canvas");
   lienzo.width = f.ancho;
   lienzo.height = f.alto;
@@ -98,7 +101,7 @@ export async function traducir(f: Franja, idioma: string, cuenta: number, signal
     lienzo.toBlob(b => b ? ok(b) : fallo(new Error("No se pudo leer la página.")), "image/jpeg", 0.9)
   );
   lienzo.width = 0;
-  const url = await clave(blob, idioma);
+  const url = await clave(blob, alternativo ? "bergamot-" + idioma : idioma);
   const cache = await window.caches?.open(nombreCache(cuenta)).catch(() => undefined);
   const previa = await cache?.match(url).catch(() => undefined);
   if (previa) return await previa.json() as Bloque[];
@@ -109,8 +112,16 @@ export async function traducir(f: Franja, idioma: string, cuenta: number, signal
     lector.readAsDataURL(blob);
   });
   signal.throwIfAborted();
-  const { bloques, parcial } = await motor()!.procesar({ idioma, imagen });
+  const { bloques, parcial } = await motor()!.procesar({ idioma, imagen, intermedio: !!alternativo });
   signal.throwIfAborted();
+  if (alternativo && bloques.length) {
+    const frases = await alternativo(bloques.map(b => b.texto));
+    signal.throwIfAborted();
+    bloques.forEach((b, i) => {
+      const frase = frases[i];
+      b.texto = frase.endsWith("?") && !frase.includes("¿") ? "¿" + frase : frase;
+    });
+  }
   if (cache && bloques.length && !parcial) {
     try {
       const json = JSON.stringify(bloques);
