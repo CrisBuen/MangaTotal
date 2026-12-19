@@ -27,6 +27,12 @@ que el sitio permita leerlos. Si el formato cambia, revisar estos campos.
 No dar por verificada una lectura real solo con la prueba de Edge, que
 simula el capítulo y el puente Android incluso con CODEARC_LIVE=1.
 
+Desde 1.9.28, Verificar pausa la transferencia y descarta respuestas tardías.
+Reintentar en MangaTotal la reanuda. Si hay un error al preparar las páginas
+se mantiene la ventana oficial mientras la sesión sea válida. El lector web
+confirma la decodificación antes de que el APK cierre esa ventana. La lectura
+en la ventana oficial no actualiza el progreso de MangaTotal.
+
 El lector de MangaTotal solo se abre tras recibir el capítulo completo.
 Mantiene las páginas en memoria, sin subirlas al servidor. Se guarda el
 avance como con un CBZ. El enlace alternativo para otras versiones apunta a

@@ -186,23 +186,42 @@ async function probar() {
           await page.addInitScript(paginas => {
             document.addEventListener("DOMContentLoaded", () => {
               window.Capacitor.Plugins.LecturaPrivada = {
-                abrir: async ({ cuenta, obra, capitulo }) => {
-                  if (cuenta !== 1 || obra !== "005447" || capitulo !== "1") throw Error("Obra incorrecta");
+                abrir: async ({ cuenta, obra, capitulo, confirmar }) => {
+                  if (!confirmar || cuenta !== 1 || obra !== "005447" || capitulo !== "1") throw Error("Obra incorrecta");
                   return paginas[0];
                 },
-                siguiente: async () => window.incompleto ? { ...paginas[1], total: 3 } : paginas[1],
-                cerrar: async () => {},
+                siguiente: async () => window.incompleto ? { ...paginas[1], total: 3 } :
+                  window.corrupta ? { ...paginas[1], datos: "data:image/png;base64,AA==" } : paginas[1],
+                finalizar: async ({ completo }) => {
+                  window.confirmado = completo;
+                  if (!completo) await new Promise(resolve => { window.salirDelSitio = resolve; });
+                },
+                cerrar: async () => { window.cerrado = true; },
               };
             });
           }, paginas);
           await page.reload();
           await page.evaluate(() => { window.incompleto = true; });
           await page.getByText("Leer en MangaTotal · Cap. 1", { exact: true }).click();
+          await page.waitForFunction(() => window.confirmado === false);
+          assert.equal(await page.evaluate(() => !!window.cerrado), false);
+          await page.evaluate(() => window.salirDelSitio());
           await page.getByText(/No se pudo abrir el capítulo completo/).waitFor();
           assert.equal(fila.lastPageNumber, 2);
-          await page.evaluate(() => { window.incompleto = false; });
+          await page.evaluate(() => {
+            window.incompleto = window.cerrado = false;
+            window.confirmado = undefined;
+            window.corrupta = true;
+          });
+          await page.getByText("Leer en MangaTotal · Cap. 1", { exact: true }).click();
+          await page.waitForFunction(() => window.confirmado === false);
+          assert.equal(await page.evaluate(() => !!window.cerrado), false);
+          await page.evaluate(() => window.salirDelSitio());
+          await page.getByText(/No se pudo abrir el capítulo completo/).waitFor();
+          await page.evaluate(() => { window.corrupta = false; });
           await page.getByText("Leer en MangaTotal · Cap. 1", { exact: true }).click();
           await page.getByText("Cap. 1 · 2 / 2").waitFor();
+          assert.equal(await page.evaluate(() => window.confirmado), true);
           await page.getByText("← Ficha", { exact: true }).click();
           await page.getByRole("spinbutton").waitFor();
           await page.goto(url + "/lectura-privada?obra=005447&continuar=1");

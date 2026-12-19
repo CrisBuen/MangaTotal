@@ -19,7 +19,10 @@ public class LecturaPrivadaPlugin extends Plugin {
     private Dialog ventana;
     private WebView web;
     private TextView aviso;
+    private TextView espera;
     private Button acceso;
+    private boolean manual, confirmar;
+    private int intento;
     private String ruta, script, sesion;
     private PluginCall pendiente;
     private int indice, total;
@@ -48,6 +51,7 @@ public class LecturaPrivadaPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (pendiente != null || web != null) { call.reject("Hay una lectura activa"); return; }
             pendiente = call;
+            confirmar = call.getBoolean("confirmar", false);
             sesion = sesionActual();
             if (sesion.isEmpty() || !vigente()) { cerrarTodo("Sesión inválida"); return; }
             String ua = getBridge().getWebView().getSettings().getUserAgentString();
@@ -84,6 +88,7 @@ public class LecturaPrivadaPlugin extends Plugin {
 
     private void iniciar() {
         indice = total = 0;
+        manual = false;
         ventana = new Dialog(getActivity(), android.R.style.Theme_DeviceDefault_NoActionBar);
         LinearLayout contenedor = new LinearLayout(getActivity());
         contenedor.setOrientation(LinearLayout.VERTICAL);
@@ -111,19 +116,25 @@ public class LecturaPrivadaPlugin extends Plugin {
         // El sitio solo se muestra si el usuario necesita completar la verificación.
         FrameLayout marco = new FrameLayout(getActivity());
         marco.addView(web);
-        TextView espera = new TextView(getActivity());
+        espera = new TextView(getActivity());
         espera.setBackgroundColor(0xff0a0a0f);
         espera.setGravity(android.view.Gravity.CENTER);
         espera.setText("Esperando las páginas de Code Arc…");
         espera.setClickable(true);
         marco.addView(espera);
         acceso.setOnClickListener(v -> {
-            espera.setVisibility(android.view.View.GONE);
-            acceso.setVisibility(android.view.View.GONE);
+            if (!manual) mostrarSitio("Completá la verificación o seguí leyendo aquí.");
+            else if (pendiente != null) {
+                manual = false;
+                espera.setVisibility(android.view.View.VISIBLE);
+                aviso.setText("Preparando capítulo en MangaTotal…");
+                acceso.setText("Verificar acceso en Code Arc");
+                esperar();
+            }
         });
         contenedor.addView(marco, new LinearLayout.LayoutParams(-1, 0, 1));
         Button cancelar = new Button(getActivity());
-        cancelar.setText("Cancelar");
+        cancelar.setText("Volver a la ficha");
         cancelar.setOnClickListener(v -> cerrarTodo("Cancelado"));
         contenedor.addView(cancelar);
         ventana.setContentView(contenedor);
@@ -133,26 +144,48 @@ public class LecturaPrivadaPlugin extends Plugin {
         esperar();
     }
 
+    // Mientras se consulta el sitio no desplazarlo ni destruirlo si llega una
+    // respuesta tardía de evaluateJavascript. Solo el usuario reanuda la copia.
+    private void mostrarSitio(String mensaje) {
+        intento++;
+        manual = true;
+        reloj.removeCallbacksAndMessages(null);
+        espera.setVisibility(android.view.View.GONE);
+        aviso.setText(mensaje);
+        acceso.setText("Reintentar en MangaTotal");
+        acceso.setVisibility(pendiente == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        comprobarSesion();
+    }
+
+    private void comprobarSesion() {
+        if (!manual || web == null) return;
+        if (!vigente()) { cerrarTodo("Sesión inválida"); return; }
+        reloj.postDelayed(this::comprobarSesion, 5000);
+    }
+
     @PluginMethod
     public void siguiente(PluginCall call) {
         reloj.post(() -> {
             if (web == null || pendiente != null) { call.reject("Lectura no disponible"); return; }
             pendiente = call;
-            esperar();
+            if (manual) acceso.setVisibility(android.view.View.VISIBLE);
+            else esperar();
         });
     }
 
     private void esperar() {
+        intento++;
         reloj.removeCallbacksAndMessages(null);
-        reloj.postDelayed(() -> cerrarTodo("Code Arc no entregó el capítulo completo"), indice == 0 ? 180000 : 30000);
+        reloj.postDelayed(() -> mostrarSitio("La carga está tardando. Podés seguir leyendo aquí."), indice == 0 ? 45000 : 30000);
         revisar();
     }
 
     private void revisar() {
         if (!vigente()) { cerrarTodo("Sesión inválida"); return; }
         PluginCall actual = pendiente;
+        int turno = intento;
         web.evaluateJavascript(script + "('" + ruta + "'," + indice + ")", resultado -> {
-            if (actual != pendiente) return;
+            if (actual != pendiente || turno != intento || manual) return;
             if (!vigente()) { cerrarTodo("Sesión inválida"); return; }
             if (resultado == null || resultado.equals("null")) {
                 reloj.postDelayed(this::revisar, 550);
@@ -167,10 +200,29 @@ public class LecturaPrivadaPlugin extends Plugin {
                 aviso.setText("Preparando página " + (++indice) + " de " + total);
                 pendiente = null;
                 reloj.removeCallbacksAndMessages(null);
-                if (indice == total) cerrarTodo("");
-                else reloj.postDelayed(() -> cerrarTodo("Lectura interrumpida"), 30000);
+                if (indice == total && !confirmar) cerrarTodo("");
+                else reloj.postDelayed(() -> mostrarSitio("La transferencia se interrumpió. Podés seguir leyendo aquí."), 30000);
                 actual.resolve(pagina);
-            } catch (Exception e) { cerrarTodo("No se pudo leer la página en MangaTotal"); }
+            } catch (Exception e) {
+                mostrarSitio("No se pudo preparar la página " + (indice + 1) + ". Podés seguir leyendo aquí.");
+            }
+        });
+    }
+
+    // La última página puede fallar al decodificarse incluso después de enviarla.
+    @PluginMethod
+    public void finalizar(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (web == null || pendiente != null || !vigente()) { call.reject("Cancelado"); return; }
+            if (call.getBoolean("completo", false) && indice == total && total > 0 && !manual) {
+                cerrarTodo("");
+                call.resolve();
+                return;
+            }
+            // Conservar la ventana hasta que la persona vuelva a la ficha.
+            pendiente = call;
+            mostrarSitio("El lector no pudo completar la transferencia. Podés seguir leyendo aquí.");
+            acceso.setVisibility(android.view.View.GONE);
         });
     }
 
@@ -189,6 +241,9 @@ public class LecturaPrivadaPlugin extends Plugin {
         if (web != null) web.destroy();
         web = null;
         aviso = null;
+        espera = null;
+        manual = false;
+        intento++;
         acceso = null;
     }
 

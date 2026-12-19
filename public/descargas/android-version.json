@@ -1,12 +1,12 @@
 {
-  "versionCode": 40,
-  "versionName": "1.9.27",
+  "versionCode": 41,
+  "versionName": "1.9.28",
   "date": "2026-12-19",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "771218BCA73E61760EB282AE2B9971CD81425C69A5D107F6219151979AC5B73C",
+  "sha256": "77630F63BD61D2251C92CA2FAC239D598679A6D42776F6CE5DA75FA28E35498E",
   "sizeMb": 37.2,
   "changes": [
-    "Mejoras de compatibilidad del lector con fuentes que requieren verificación de acceso."
+    "La verificación se mantiene abierta si una página no se puede preparar en el lector."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"
 }

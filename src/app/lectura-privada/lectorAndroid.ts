@@ -2,8 +2,9 @@ import type { ReaderPage } from "@/components/reader/types";
 
 type Pagina = { ancho: number; alto: number; total: number; datos?: string; url?: string };
 type Puente = {
-  abrir(params: { cuenta: number; obra: string; capitulo: string }): Promise<Pagina>;
+  abrir(params: { cuenta: number; obra: string; capitulo: string; confirmar: boolean }): Promise<Pagina>;
   siguiente(): Promise<Pagina>;
+  finalizar?(params: { completo: boolean }): Promise<void>;
   cerrar(): Promise<void>;
 };
 
@@ -21,8 +22,10 @@ export async function abrirCapitulo(puente: Puente, cuenta: number, obra: string
   const cancelar = () => { void puente.cerrar().catch(() => {}); };
   signal.addEventListener("abort", cancelar, { once: true });
   let bytes = 0;
+  let recibido = false;
   try {
-    let p = await puente.abrir({ cuenta, obra, capitulo });
+    let p = await puente.abrir({ cuenta, obra, capitulo, confirmar: !!puente.finalizar });
+    recibido = true;
     const total = p.total;
     if (!Number.isInteger(total) || total < 1 || total > 400) throw Error("Cantidad de páginas inválida.");
     for (let i = 0; i < total; i++) {
@@ -39,18 +42,24 @@ export async function abrirCapitulo(puente: Puente, cuenta: number, obra: string
         if (!blob.size || bytes > 128 * 1024 * 1024) throw Error("El capítulo supera el límite de memoria.");
         url = URL.createObjectURL(blob);
       } else if (p.url && /^https:\/\/(cdn|data)\.codearctraducciones\.com\/manga\//.test(p.url)) {
-        const img = new Image();
-        img.referrerPolicy = "no-referrer";
-        img.src = p.url;
-        await img.decode();
-        signal.throwIfAborted();
         url = p.url;
       } else throw Error("Página no disponible.");
       paginas.push({ url, width: p.ancho, height: p.alto, pageNumber: i + 1 });
+      const img = new Image();
+      img.referrerPolicy = "no-referrer";
+      img.src = url;
+      await img.decode();
+      signal.throwIfAborted();
     }
+    await puente.finalizar?.({ completo: true });
+    signal.throwIfAborted();
     return paginas;
   } catch (e) {
     liberar(paginas);
+    if (recibido && !signal.aborted && puente.finalizar && !(e instanceof Error && e.message === "Cancelado")) {
+      // El APK conserva la sesión oficial hasta que el usuario decida salir.
+      await puente.finalizar({ completo: false }).catch(() => {});
+    }
     cancelar();
     throw e;
   } finally {
