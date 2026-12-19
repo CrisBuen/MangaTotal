@@ -60,6 +60,14 @@ async function probar() {
       });
       if (id) await context.addCookies([{ url, name: "lector_total_session",
         value: await sealData({ userId: id, isAdmin: true, sessionVersion: 1 }, { password: process.env.SESSION_SECRET }) }]);
+      const permiso = await context.request.get(url + "/api/lectura-privada/permiso", {
+        headers: { "X-Cuenta": String(id) }, maxRedirects: 0
+      });
+      if (permitido && movil) {
+        assert.equal(permiso.status(), 204);
+        const ajena = await context.request.get(url + "/api/lectura-privada/permiso", { headers: { "X-Cuenta": "2" } });
+        assert.equal(ajena.status(), 404);
+      } else assert.ok(!permiso.ok());
       // Simular solo el puente de ML Kit. El lector, Canvas y la caché son reales.
       const real = Boolean(process.env.BERGAMOT_DIR);
       await context.addInitScript(real => {
@@ -152,6 +160,56 @@ async function probar() {
           ctx.fillStyle = "black"; ctx.font = "36px sans-serif"; ctx.fillText("Hello", 80, 130);
           return c.toDataURL().split(",")[1];
         });
+        if (movil) {
+          const sitio = await context.newPage();
+          const ruta = "/reader/005447/1/cascade";
+          await sitio.route("**/*", r => r.fulfill({ contentType: "text/html", body:
+            '<script type="application/json">{"totalPages":2}</script><div data-reader-media="true"></div>' }));
+          await sitio.goto("https://mangas.codearctraducciones.com" + ruta);
+          const adaptador = require("node:fs").readFileSync("mobile/patches/lecturaPrivada.js", "utf8");
+          const extraer = i => sitio.evaluate(adaptador + '("' + ruta + '",' + i + ')');
+          assert.equal(await extraer(0), null);
+          await sitio.evaluate(async png => {
+            for (let i = 0; i < 2; i++) {
+              const img = new Image();
+              img.src = "data:image/png;base64," + png;
+              document.querySelector("[data-reader-media]").append(img);
+              await img.decode();
+            }
+          }, png);
+          const paginas = [await extraer(0), await extraer(1)];
+          assert.equal(paginas[0].total, 2);
+          assert.equal(paginas[1].alto, 1500);
+          await sitio.locator("img").last().evaluate(img => img.remove());
+          assert.equal(await extraer(1), null);
+          await sitio.close();
+          await page.addInitScript(paginas => {
+            document.addEventListener("DOMContentLoaded", () => {
+              window.Capacitor.Plugins.LecturaPrivada = {
+                abrir: async ({ cuenta, obra, capitulo }) => {
+                  if (cuenta !== 1 || obra !== "005447" || capitulo !== "1") throw Error("Obra incorrecta");
+                  return paginas[0];
+                },
+                siguiente: async () => window.incompleto ? { ...paginas[1], total: 3 } : paginas[1],
+                cerrar: async () => {},
+              };
+            });
+          }, paginas);
+          await page.reload();
+          await page.evaluate(() => { window.incompleto = true; });
+          await page.getByText("Leer en MangaTotal · Cap. 1", { exact: true }).click();
+          await page.getByText(/No se pudo abrir el capítulo completo/).waitFor();
+          assert.equal(fila.lastPageNumber, 2);
+          await page.evaluate(() => { window.incompleto = false; });
+          await page.getByText("Leer en MangaTotal · Cap. 1", { exact: true }).click();
+          await page.getByText("Cap. 1 · 2 / 2").waitFor();
+          await page.getByText("← Ficha", { exact: true }).click();
+          await page.getByRole("spinbutton").waitFor();
+          await page.goto(url + "/lectura-privada?obra=005447&continuar=1");
+          await page.getByText("Cap. 1 · 2 / 2").waitFor();
+          await page.getByText("← Ficha", { exact: true }).click();
+          await page.getByRole("spinbutton").waitFor();
+        }
         const zip = new (require("jszip"))();
         for (let n = 1; n <= 2; n++) zip.file(n + ".png", Buffer.from(png, "base64"));
         await page.locator('input[type="file"]').setInputFiles({

@@ -5,6 +5,7 @@ import { CascadeReader } from "@/components/reader/CascadeReader";
 import { RtlReader } from "@/components/reader/RtlReader";
 import { AjustesLectura, BotonAjustes } from "@/components/reader/AjustesLectura";
 import type { ReaderPage, ReadingMode } from "@/components/reader/types";
+import { liberar } from "./lectorAndroid";
 
 const imagen = /\.(?:webp|png|jpe?g|avif)$/i;
 const ordenar = new Intl.Collator("es", { numeric: true });
@@ -85,7 +86,7 @@ export default function CapituloLocal({ paginas, inicio, numero, clave, guardar,
     window.addEventListener("popstate", atras);
     return () => {
       window.removeEventListener("popstate", atras);
-      paginas.forEach(p => URL.revokeObjectURL(p.url));
+      liberar(paginas);
     };
   }, [paginas]);
   return <div className="bg-canvas">

@@ -58,6 +58,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FuentesPlugin.class);
         registerPlugin(PantallaPlugin.class);
         registerPlugin(TraduccionPlugin.class);
+        registerPlugin(LecturaPrivadaPlugin.class);
         registerPlugin(ActualizacionPlugin.class);
         super.onCreate(savedInstanceState);
         // En Android 13–16 (targetSdk 36) OnBackPressedDispatcher reemplaza a onBackPressed()

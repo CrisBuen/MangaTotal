@@ -8,10 +8,10 @@ import Marcador from "./Marcador";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
-type Params = { obra?: string; p?: string; q?: string };
+type Params = { obra?: string; p?: string; q?: string; continuar?: string };
 const error = <p role="alert">No se pudo cargar Code Arc. Volvé a intentarlo en unos minutos.</p>;
 
-async function Ficha({ base, id }: { base: string; id: string }) {
+async function Ficha({ base, id, continuar }: { base: string; id: string; continuar: boolean }) {
   const usuario = await getSessionUser();
   if (!usuario || !/^\d{6,9}$/.test(id)) notFound();
   const cuenta = usuario.id;
@@ -57,7 +57,7 @@ async function Ficha({ base, id }: { base: string; id: string }) {
       {imagen && <img className="w-24 rounded-xl" src={imagen} alt="" referrerPolicy="no-referrer" />}
       <div><h2 className="text-xl font-bold">{titulo}</h2><p className="text-sm text-subtle">{capitulos.length} capítulos</p></div>
     </div>
-    <Marcador id={id} base={base} cuenta={cuenta} guardada={!!fila?.saved} ultimo={ultimo}
+    <Marcador key={id} continuar={continuar} id={id} base={base} cuenta={cuenta} guardada={!!fila?.saved} ultimo={ultimo}
       capitulos={capitulos.map(c => ({ ...c, pagina: paginas.get(c.numero) }))} cambiar={cambiar} />
   </article>;
 }
@@ -99,7 +99,7 @@ export default async function LecturaPrivada({ searchParams }: { searchParams: P
       <a href={fuente.url} target="_blank" rel="noopener noreferrer" className="text-accent-ink">Sitio ↗</a>
     </header>
     <div className="mx-auto max-w-6xl px-4">
-      {params.obra ? <Ficha base={fuente.url} id={params.obra} /> : <Catalogo base={fuente.url} params={params} />}
+      {params.obra ? <Ficha base={fuente.url} id={params.obra} continuar={params.continuar === "1"} /> : <Catalogo base={fuente.url} params={params} />}
     </div>
   </main>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { abrirCapitulo, lectorAndroid } from "./lectorAndroid";
 import type { ReaderPage } from "@/components/reader/types";
 import CapituloLocal, { abrirArchivos } from "./CapituloLocal";
 import { useOpcionesBiblioteca } from "@/components/library/MenuBiblioteca";
@@ -9,11 +10,11 @@ import { useActualizaciones } from "@/components/library/ActualizacionesBibliote
 type Capitulo = { numero: string; exclusivo: boolean; pagina?: number };
 type Props = {
   id: string; base: string; cuenta: number; guardada: boolean; ultimo?: string;
-  capitulos: Capitulo[];
+  capitulos: Capitulo[]; continuar: boolean;
   cambiar: (accion: "agregar" | "quitar" | "avance", numero?: string, pagina?: number) => Promise<void>;
 };
 
-export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos, cambiar }: Props) {
+export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos, cambiar, continuar }: Props) {
   const { usuario } = useActualizaciones();
   const { opciones, favorito } = useOpcionesBiblioteca("lectura");
   const clave = "codearc-" + id;
@@ -27,6 +28,36 @@ export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos
   const [mensaje, setMensaje] = useState("");
   const pagina = Number(valor);
   const valido = Number.isInteger(pagina) && pagina >= 1 && pagina <= 9999;
+  const [nativo, habilitar] = useState(false);
+  const carga = useRef<AbortController | null>(null);
+  const automatico = useRef(continuar);
+  useEffect(() => {
+    habilitar(!!lectorAndroid()?.abrir);
+    return () => carga.current?.abort();
+  }, []);
+  async function leer() {
+    const puente = lectorAndroid();
+    if (!puente || !numero || !valido || usuario !== cuenta || carga.current) return;
+    const control = new AbortController();
+    carga.current = control;
+    setOcupado(true);
+    setMensaje("Preparando capítulo…");
+    try {
+      mostrar(await abrirCapitulo(puente, cuenta, id, numero, control.signal));
+      setMensaje("");
+    } catch (e) {
+      setMensaje(e instanceof Error && e.message === "Cancelado" ? "" :
+        "No se pudo abrir el capítulo completo. Revisá tu acceso en Code Arc o reintentá.");
+    } finally {
+      carga.current = null;
+      setOcupado(false);
+    }
+  }
+  useEffect(() => {
+    if (!automatico.current || !nativo || usuario !== cuenta || !numero) return;
+    automatico.current = false;
+    void leer();
+  }, [nativo, usuario, cuenta, numero]);
   const boton = "min-h-11 rounded-xl border border-line px-4 text-sm font-semibold disabled:opacity-50";
 
   async function ejecutar(accion: "agregar" | "quitar" | "avance" | "estrella") {
@@ -53,7 +84,7 @@ export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos
     } finally { setOcupado(false); }
   }
 
-  if (archivos.length && numero) return <div data-lector-local="">
+  if (archivos.length && numero && usuario === cuenta) return <div data-lector-local="">
     <CapituloLocal paginas={archivos} inicio={pagina} numero={numero} clave={clave + ":" + cuenta + ":" + numero}
       guardar={async n => {
         try {
@@ -89,10 +120,12 @@ export default function Marcador({ id, base, cuenta, guardada, ultimo, capitulos
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
+        {nativo && <button disabled={ocupado || !valido || usuario !== cuenta} onClick={leer}
+          className={boton + " w-full bg-violet-700 text-white"}>Leer en MangaTotal · Cap. {numero}</button>}
         <button className={boton} disabled={ocupado || !valido} onClick={() => ejecutar("avance")}>Guardar avance</button>
         {valido && !ocupado && <a href={base + "reader/" + id + "/" + numero + "/paginated/" + pagina}
           onClick={() => ejecutar("avance")} target="_blank" rel="noopener noreferrer"
-          className={boton + " inline-flex items-center bg-violet-700 text-white"}>Leer en Code Arc ↗</a>}
+          className={boton + " inline-flex items-center"}>Leer en Code Arc ↗</a>}
       </div>
       <label className={boton + " inline-flex cursor-pointer items-center text-accent-ink"}>
         Abrir CBZ, ZIP o imágenes del capítulo

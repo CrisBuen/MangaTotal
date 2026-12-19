@@ -17,11 +17,22 @@ y ExternalChapterProgress. La biblioteca e historial incluyen estas filas solo
 con privada=1 y permiso vigente. No guardarlas en la caché Android. La estrella
 usa las opciones locales de la cuenta como las demás fuentes.
 
-El lector requiere verificación interactiva. El enlace externo apunta a
+En el APK local desde 1.9.27, LecturaPrivadaPlugin comprueba el permiso en
+/api/lectura-privada/permiso antes de abrir la vista oficial en cascada.
+Solo se comparte la cookie de MangaTotal con su propio dominio. El WebView
+de Code Arc no tiene puente Capacitor. Para verificar o iniciar sesión usar
+«Verificar acceso en Code Arc». El adaptador lecturaPrivada.js espera las
+imágenes o lienzos de data-reader-media y comprueba totalPages. Requiere
+que el sitio permita leerlos. Si el formato cambia, revisar estos campos.
+No dar por verificada una lectura real solo con la prueba de Edge, que
+simula el capítulo y el puente Android incluso con CODEARC_LIVE=1.
+
+El lector de MangaTotal solo se abre tras recibir el capítulo completo.
+Mantiene las páginas en memoria, sin subirlas al servidor. Se guarda el
+avance como con un CBZ. El enlace alternativo para otras versiones apunta a
 /reader/{id}/{capitulo}/paginated/{pagina}. Se guarda la posición elegida,
 no se observa la navegación en otro dominio. La aceptación de edad, cookies
-y los capítulos exclusivos corresponden al sitio. Para automatizar el avance
-se necesita una integración oficial con el lector.
+y los capítulos exclusivos corresponden al sitio.
 
 Para copias autorizadas en el dispositivo se puede seleccionar un CBZ, ZIP
 o varias imágenes en la ficha. Se ordenan por nombre y se leen como blobs

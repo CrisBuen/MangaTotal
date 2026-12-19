@@ -33,6 +33,14 @@ const copias = [
   ["patches/file_paths.xml", "android/app/src/main/res/xml/file_paths.xml"],
 ];
 
+// La variante Play no incluye el puente ni el adaptador de la fuente privada.
+for (const [origen, destino] of [
+  ["patches/LecturaPrivadaPlugin.java", "android/app/src/main/java/app/mangatotal/android/LecturaPrivadaPlugin.java"],
+  ["patches/lecturaPrivada.js", "android/app/src/main/assets/lecturaPrivada.js"],
+]) {
+  if (variante === "local") copias.push([origen, destino]);
+  else fs.rmSync(destino, { force: true });
+}
 for (const [origen, destino] of copias) {
   fs.copyFileSync(origen, destino);
   console.log("aplicado:", destino);
