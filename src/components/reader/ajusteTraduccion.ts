@@ -62,19 +62,23 @@ export function distribuir(bloques: Bloque[], ancho: number, alto: number, verti
 // a recalcular el diseño de la página en cada prueba de tamaño.
 let medidor: CanvasRenderingContext2D | null;
 export function componer(texto: string, ancho: number, alto: number) {
-  if (ancho < 8 || alto < 8 || texto.length * 14 > ancho * alto) return null;
+  if (ancho <= 0 || alto <= 0) return null;
   medidor ??= document.createElement("canvas").getContext("2d");
   if (!medidor) return null;
   medidor.font = "600 100px sans-serif";
   const palabras: string[] = [];
   const largos: number[] = [];
+  // En recuadros diminutos partir cada palabra a 6 px producía más guiones
+  // que texto. Estimar primero la escala a la que cabrá el párrafo.
+  const base = Math.min(6, Math.sqrt(ancho * alto / (texto.length * 0.75)), alto / 1.2);
+  const limite = ancho * 94 / base;
   // Solo partir palabras que ni siquiera caben enteras a la escala mínima.
   // Evitar una letra aislada al final de cada línea en columnas muy estrechas.
   for (const palabra of texto.split(/\s+/)) {
     let resto = palabra;
-    while (resto.length > 4 && medidor.measureText(resto).width * 0.06 > ancho * 0.94) {
-      let corte = Math.min(resto.length - 2, Math.ceil(ancho / 1.3));
-      while (corte > 2 && medidor.measureText(resto.slice(0, corte) + "-").width * 0.06 > ancho * 0.94) corte--;
+    while (resto.length > 4 && medidor.measureText(resto).width > limite) {
+      let corte = Math.min(resto.length - 2, Math.ceil(limite / 20));
+      while (corte > 2 && medidor.measureText(resto.slice(0, corte) + "-").width > limite) corte--;
       const parte = resto.slice(0, corte) + "-";
       palabras.push(parte);
       largos.push(medidor.measureText(parte).width / 100);
@@ -86,11 +90,11 @@ export function componer(texto: string, ancho: number, alto: number) {
   const espacio = medidor.measureText(" ").width / 100;
   const maximo = Math.min(14, alto * 0.8, 5 + Math.sqrt(ancho * alto) * 0.11);
   const disponible = ancho * 0.94;
-  for (let tam = Math.floor(maximo * 2) / 2; tam >= 6; tam -= 0.5) {
+  function envolver(tam: number) {
     const lineas: string[] = [];
     let usado = 0;
     for (let i = 0; i < palabras.length; i++) {
-      if (largos[i] * tam > disponible) { usado = Infinity; break; }
+      if (largos[i] * tam > disponible) return null;
       if (!usado || (usado + espacio + largos[i]) * tam > disponible) {
         lineas.push(palabras[i]);
         usado = largos[i];
@@ -99,7 +103,22 @@ export function componer(texto: string, ancho: number, alto: number) {
         usado += espacio + largos[i];
       }
     }
-    if (Number.isFinite(usado) && lineas.length * tam * 1.12 <= alto * 0.96) return { tam, lineas };
+    return lineas.length * tam * 1.12 <= alto * 0.96 ? { tam, lineas } : null;
   }
-  return null;
+  // Mantener los tamaños habituales. Si no caben, reducir solo la letra
+  // sin ampliar la caja ni sustituir la traducción por un icono.
+  for (let tam = Math.floor(maximo * 2) / 2; tam >= 6; tam -= 0.5) {
+    const ajuste = envolver(tam);
+    if (ajuste) return ajuste;
+  }
+  const unaLinea = largos.reduce((s, l) => s + l + espacio, 0);
+  let mejor = { tam: Math.min(maximo, disponible / unaLinea), lineas: [texto] };
+  let superior = Math.min(maximo, 6);
+  for (let i = 0; i < 9; i++) {
+    const tam = (mejor.tam + superior) / 2;
+    const ajuste = envolver(tam);
+    if (ajuste) mejor = ajuste;
+    else superior = tam;
+  }
+  return mejor;
 }

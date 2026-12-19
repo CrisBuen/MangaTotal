@@ -46,8 +46,7 @@ function Texto({ capa, idioma }: { capa: Capa; idioma: string }) {
               y={h / 2 + (n - (ajuste.lineas.length - 1) / 2) * ajuste.tam * 1.12 + ajuste.tam * 0.34}>
               {linea}
             </text>)}
-          </svg> : <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-black/85 text-white"
-            style={{ font: "bold " + Math.min(12, w * 0.7, h * 0.8) + "px sans-serif" }}>文</span>}
+          </svg> : null}
         </button>;
       })}
       {activa && (!activa.ajuste || activa.ajuste.tam < 10) && createPortal(
@@ -121,7 +120,7 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
           hechas = [...hechas, { ...f, bloques }];
           pintar(hechas);
         }
-        avisar(bloques.length ? "Tocá para ver el original. Si aparece 文, tocalo para ampliar la traducción." : "Sin texto traducible en la última franja.");
+        avisar(bloques.length ? "Tocá un texto para ver el original y ampliar las traducciones pequeñas." : "Sin texto traducible en la última franja.");
       } catch (err) {
         if (signal.aborted) return;
         fallos++;

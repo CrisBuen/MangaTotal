@@ -65,7 +65,7 @@ async function probar() {
         window.procesadas = 0;
         window.Capacitor = { Plugins: { Traduccion: {
           procesar: async ({ idioma, imagen }) => {
-            if (idioma !== "ja" || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
+            if (!["en", "ja", "ko", "zh"].includes(idioma) || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
             window.procesadas++;
             return { bloques: [
               { x: 80, y: 100, w: 120, h: 50, texto: "Hola" },
@@ -155,7 +155,8 @@ async function probar() {
               total: lista.length,
               junto: lista.some(b => b.getAttribute("aria-label") === "Regresamos a casa"),
               pequeno: rects[3].width / capa.clientWidth,
-              alternativo: lista[4].textContent.includes("文"),
+              completo: lista.every(b => b.querySelector("svg text") && !b.textContent.includes("文")) &&
+                [...lista[4].querySelectorAll("text")].map(t => t.textContent).join(" ").replace(/- /g, "") === lista[4].ariaLabel,
               solapados: rects.some((r,i) => rects.slice(i+1).some(s =>
                 Math.min(r.right,s.right) - Math.max(r.left,s.left) > 0.1 &&
                 Math.min(r.bottom,s.bottom) - Math.max(r.top,s.top) > 0.1)),
@@ -167,13 +168,18 @@ async function probar() {
             };
           });
           assert.equal(cajas.total, 7);
-          assert.ok(cajas.junto && cajas.alternativo && cajas.pequeno <= 0.068);
+          assert.ok(cajas.junto && cajas.completo && cajas.pequeno <= 0.068);
           assert.ok(!cajas.solapados && !cajas.desborde, JSON.stringify(cajas));
-          await idioma.selectOption("");
-          await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
-          await idioma.selectOption("ja");
-          await page.locator("[data-traduccion] button").first().waitFor();
-          assert.equal(await page.evaluate(() => window.procesadas), 1);
+          for (const origen of ["en", "ko", "zh", "ja"]) {
+            await idioma.selectOption("");
+            await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
+            await idioma.selectOption(origen);
+            const mini = page.locator('[data-traduccion] button[aria-label^="Una frase"] svg').first();
+            await mini.waitFor();
+            const contenido = await mini.locator("text").allTextContents();
+            assert.equal(contenido.join(" ").replace(/- /g, ""), "Una frase que no cabe en este globo tan pequeño");
+          }
+          assert.equal(await page.evaluate(() => window.procesadas), 4);
         } else assert.equal(await idioma.count(), 0);
         if (movil) {
           await page.getByText("RTL", { exact: true }).click();
