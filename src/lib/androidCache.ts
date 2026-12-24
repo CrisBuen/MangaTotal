@@ -60,6 +60,8 @@ export interface AndroidCacheOptions<T> {
   maxAgeMs?: number;
   timeoutMs?: number;
   force?: boolean;
+  /** Una vista previa corta no debe sustituir al capítulo durante horas. */
+  revalidar?: (value: T) => boolean;
   onCached?: (value: T) => void;
 }
 
@@ -224,10 +226,8 @@ export async function cargarConCacheAndroid<T>(
   let cache: EntradaCache<T> | null = null;
   if (enMem && Date.now() - enMem.savedAt <= maxAge) {
     cache = enMem;
-    opciones.onCached?.(cache.value);
   } else {
     cache = await leerCacheAndroid<T>(clave, opciones);
-    if (cache) opciones.onCached?.(cache.value);
   }
 
   const conexionLenta = esConexionLenta();
@@ -240,7 +240,9 @@ export async function cargarConCacheAndroid<T>(
   const sinRed = typeof navigator !== "undefined" && navigator.onLine === false;
   const alFondo = typeof document !== "undefined" && document.visibilityState !== "visible";
 
-  if (cache && !opciones.force && (fresca || sinRed || alFondo)) return cache.value;
+  const revisar = cache && !sinRed && opciones.revalidar?.(cache.value);
+  if (cache && !revisar) opciones.onCached?.(cache.value);
+  if (cache && !revisar && !opciones.force && (fresca || sinRed || alFondo)) return cache.value;
 
   const timeoutEfectivo = conexionLenta
     ? Math.max(opciones.timeoutMs ?? DEFAULT_TIMEOUT, 28_000)

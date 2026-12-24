@@ -72,6 +72,13 @@ export function OlympusReader({
   const paginaSegura = Math.min(maxPage, Math.max(1, Math.trunc(initialPage || 1)));
   const extIdEfectivo = externalId ?? serie.slug;
   const progressKey = `cap:${source}:${extIdEfectivo}:${chapter.id}`;
+  // Si se retomó la página 30 y la fuente solo entrega tres, conservar
+  // tanto el marcador local como el remoto para el próximo intento.
+  const [paginaGuardada] = useState(() => leerPosicionLector(progressKey)?.page ?? 0);
+  const protegerAvance = Math.max(initialPage, paginaGuardada) > pages.length;
+  const revisar = (protegerAvance || pages.length <= 3) &&
+    ["leercapitulo", "ikigai", "olympus", "catharsis"].includes(source);
+  const slugBusqueda = serie.slug.split("/").pop() ?? "";
 
   const [mode, setMode] = useState<ReadingMode>(initialMode);
   const [currentPage, setCurrentPage] = useState(paginaSegura);
@@ -120,6 +127,7 @@ export function OlympusReader({
     chapterId: String(chapter.id),
     chapterName: chapter.name,
     pageNumber: currentPage,
+    protegerAvance,
   });
 
   const volverHref = hrefVolver ?? `/externo/olympus/${serie.slug}`;
@@ -278,7 +286,7 @@ export function OlympusReader({
             pages={pages}
             initialPage={cascadeInitialPage}
             onPageVisible={onPageChange}
-            progressKey={progressKey}
+            progressKey={protegerAvance ? undefined : progressKey}
           />
         ) : (
           <RtlReader
@@ -292,6 +300,13 @@ export function OlympusReader({
 
       <FinCapitulo
         actual={chapter.name}
+        revision={revisar ? {
+          cantidad: pages.length, fuente: grupo.split(" · ")[0], original: chapter.urlOriginal,
+          alternativa: source === "catharsis" ? undefined : "/migrar?" + new URLSearchParams({
+            fuente: source, id: extIdEfectivo, slug: slugBusqueda,
+            titulo: slugBusqueda.replace(/-\d{8}-\d+$/, "").replaceAll("-", " "),
+          }),
+        } : undefined}
         anterior={prevChapter && { href: capituloHref(prevChapter.id, prevChapter.name), numero: prevChapter.name }}
         siguiente={nextChapter && { href: capituloHref(nextChapter.id, nextChapter.name), numero: nextChapter.name }}
         volverHref={volverHref}

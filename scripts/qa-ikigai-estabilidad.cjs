@@ -67,6 +67,13 @@ ${(siguiente ? [Math.min(3, pagina + 1)] : [1, 2, 3]).map(n => `<a href="/series
       let rechazo = "";
       try { await exports.serieIkigai("obra", true); } catch (e) { rechazo = e.message; }
       const adulto = { rechazo, consultas: consultas.length };
+      const id = "1135592572277784579";
+      const urls = Array.from({length: 35}, (_, i) => "https://img3.1ikvisim.site/series/120/" + id + "/" + i + ".webp");
+      const objs = [{ id: "1", pages: "2" }, id, urls.map((_,i) => (i + 3).toString(36)), ...urls];
+      actual = [urls.slice(0,3).map(u => '<div q:key="' + u + '"></div>').join("") +
+        '<script type="qwik/json">' + JSON.stringify({ objs }) + '</script>'];
+      const completo = await exports.capituloIkigai(id);
+      if (completo.paginas.join("|") !== urls.join("|")) throw Error("El SSR parcial recortó el capítulo de Ikigai");
       let real;
       if (live) {
         actual = null; consultas = []; play = true;

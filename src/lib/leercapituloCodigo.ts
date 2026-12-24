@@ -95,6 +95,10 @@ export function paginasDelHtml(html: string): string[] {
     .find(m => atributo(m[0].slice(0, m[0].indexOf(">") + 1), "id") === "lcPages");
   if (visor) {
     const etiquetas = [...visor[1].matchAll(/<img\b[^>]*>/gi)];
+    const total = html.match(/\bid=["']lcPageCounter["'][^>]*>\s*\d+\s*\/\s*(\d+)/i)?.[1];
+    if (total && Number(total) > etiquetas.length) {
+      throw new Error(`LeerCapítulo entregó solo ${etiquetas.length} de ${total} páginas. Volvé a intentarlo.`);
+    }
     const paginas = etiquetas.map(m => {
       const indice = atributo(m[0], "data-index");
       const src = atributo(m[0], "data-src") || atributo(m[0], "src");

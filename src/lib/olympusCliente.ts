@@ -613,7 +613,15 @@ export async function pedirCapituloOlympus(
     const res = await fetch(`/api/externo/olympus/capitulo/${id}?${qs.toString()}`, { signal });
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data?.pages) && data.pages.length > 0) return data;
+      if (Array.isArray(data?.pages) && data.pages.length > 0) {
+        // Contrastar una lista muy corta con el origen, sin mezclar capítulos
+        // ni perder la versión disponible si falla la consulta del teléfono.
+        if (data.pages.length <= 3 && fuenteNativaDisponible() && slug && !signal?.aborted) {
+          const directo = await capituloNativoDirecto(id, slug, tipo, cap || data.name, true).catch(() => null);
+          if (directo && directo.pages.length > data.pages.length) return directo;
+        }
+        return data;
+      }
     }
   } catch (err) {
     if (signal?.aborted) throw err;

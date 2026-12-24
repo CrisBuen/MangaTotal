@@ -75,6 +75,12 @@ export default async function LeerExternoPage(props: {
   // capítulos que el grupo aloja en su propio sitio no se pueden leer acá
   if (chapter.external_url) redirect(chapter.external_url);
 
+  if (chapter.pages > atHome.chapter.data.length || atHome.chapter.data.length <= 3) {
+    // El manifiesto de at-home puede seguir en caché después de una corrección.
+    const nuevo = await mdFetch<AtHome>(`/at-home/server/${chapterId}`, 0).catch(() => null);
+    if (nuevo && nuevo.chapter.data.length > atHome.chapter.data.length) atHome = nuevo;
+  }
+
   const pages = atHome.chapter.data.map((file, i) => ({
     pageNumber: i + 1,
     url: `${atHome.baseUrl}/data/${atHome.chapter.hash}/${file}`,
@@ -89,6 +95,7 @@ export default async function LeerExternoPage(props: {
   // "siguiente" siempre cae en una versión legible (nunca una rota o vacía)
   let prevChapter: { id: string; number: string | null } | null = null;
   let nextChapter: { id: string; number: string | null } | null = null;
+  let alternativa: string | undefined;
 
   if (seriesId) {
     try {
@@ -123,6 +130,11 @@ export default async function LeerExternoPage(props: {
         (e) => e.versions.some((v) => v.id === chapterId) || e.number === chapter.number
       );
       if (index >= 0) {
+        if (chapter.number && (pages.length <= 3 || pages.length < chapter.pages)) {
+          const otra = entries[index].versions.find(v => v.id !== chapterId && v.number === chapter.number &&
+            v.lang === chapter.lang && v.pages > Math.max(pages.length, 3));
+          if (otra) alternativa = "/leer-externo/" + otra.id;
+        }
         const before = entries[index - 1];
         const after = entries[index + 1];
         if (before) prevChapter = { id: before.chosen.id, number: before.number };
@@ -143,6 +155,8 @@ export default async function LeerExternoPage(props: {
         group: chapter.group,
       }}
       seriesId={seriesId}
+      alternativa={alternativa}
+      declaradas={chapter.pages}
       pages={pages}
       prevChapter={prevChapter}
       nextChapter={nextChapter}

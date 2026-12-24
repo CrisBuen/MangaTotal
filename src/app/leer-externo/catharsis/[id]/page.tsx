@@ -42,11 +42,12 @@ export default function LeerCwPage(props: { params: Promise<{ id: string }> }) {
       // para conservar siempre el enlace directo al capítulo oficial en Catharsis World.
       const [resCap, resFicha] = await Promise.allSettled([
         cargarConCacheAndroid(
-          `capitulo:catharsis:v2:${id}`,
+          `capitulo:catharsis:v3:${serieId}:${id}`,
           () => paginasCw(id, false, serieId),
           {
             publicCache: true,
             freshForMs: 30 * 60 * 1000,
+            revalidar: cap => cap.paginas.length <= 3,
             maxAgeMs: 24 * 60 * 60 * 1000,
             onCached: (guardado) => setPaginas(guardado.paginas),
           }

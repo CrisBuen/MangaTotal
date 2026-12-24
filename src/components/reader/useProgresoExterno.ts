@@ -26,6 +26,7 @@ export function useProgresoExterno(entrada: {
   chapterName: string;
   /** Página actual dentro del capítulo, si el lector la informa. */
   pageNumber?: number;
+  protegerAvance?: boolean;
 }) {
   const { source, externalId, chapterId, chapterName, pageNumber } = entrada;
 
@@ -40,6 +41,7 @@ export function useProgresoExterno(entrada: {
   const ultimaPagina = useRef<number | null>(null);
 
   useEffect(() => {
+    if (entrada.protegerAvance) return;
     let cancelado = false;
     anotada.current = false;
     ultimaPagina.current = null;
@@ -133,11 +135,11 @@ export function useProgresoExterno(entrada: {
       window.removeEventListener("beforeunload", flush);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, externalId, chapterId, chapterName]);
+  }, [source, externalId, chapterId, chapterName, entrada.protegerAvance]);
 
   // Avance dentro del capítulo y sincronización silenciosa de ?page=N en la URL.
   useEffect(() => {
-    if (!pageNumber || pageNumber < 1) return;
+    if (entrada.protegerAvance || !pageNumber || pageNumber < 1) return;
     const pag = Math.trunc(pageNumber);
     paginaActualRef.current = pag;
 
@@ -192,5 +194,5 @@ export function useProgresoExterno(entrada: {
     return () => {
       if (temporizador.current) clearTimeout(temporizador.current);
     };
-  }, [pageNumber, source, externalId, chapterId, chapterName]);
+  }, [pageNumber, source, externalId, chapterId, chapterName, entrada.protegerAvance]);
 }

@@ -56,6 +56,7 @@ export default function LeerOlympusPage(props: { params: Promise<{ id: string }>
           freshForMs: 5 * 60 * 1000,
           maxAgeMs: 24 * 60 * 60 * 1000,
           timeoutMs: 25_000,
+          revalidar: cap => cap.pages.length <= 3,
           onCached: (cached) => setCapitulo(cached),
         }
       );

@@ -19,7 +19,10 @@ const REINTENTO_MS = 8000;
  * Proporción del hueco de una página cuando todavía no se sabe nada: ni la
  * fuente la informa ni cargó ninguna imagen del capítulo.
  */
-const PROPORCION_INICIAL = "2 / 3";
+function proporcion(ancho: number, alto: number) {
+  return { aspectRatio: `${ancho} / ${alto}`, factor: alto / ancho };
+}
+const PROPORCION_INICIAL = proporcion(2, 3);
 
 /**
  * Modo Cascada (webtoon): scroll vertical continuo con lazy load y precarga
@@ -79,18 +82,18 @@ export function CascadeReader({
   }, [movil, pages.length]);
 
   // medida real de cada página, en cuanto su imagen la revela
-  const [medidas, setMedidas] = useState<Record<number, string>>({});
+  const [medidas, setMedidas] = useState<Record<number, ReturnType<typeof proporcion>>>({});
 
   const anotarMedida = useCallback((pageNumber: number, img: HTMLImageElement) => {
     const { naturalWidth: ancho, naturalHeight: alto } = img;
     if (!ancho || !alto) return;
     setMedidas((previas) =>
-      previas[pageNumber] ? previas : { ...previas, [pageNumber]: `${ancho} / ${alto}` }
+      previas[pageNumber] ? previas : { ...previas, [pageNumber]: proporcion(ancho, alto) }
     );
   }, []);
 
   /**
-   * La proporción de la primera página que cargó, como molde para las que
+   * La proporción de la primera página representativa, como molde para las que
    * todavía no.
    *
    * Las páginas de un mismo capítulo se parecen entre sí, así que una tira de
@@ -102,8 +105,9 @@ export function CascadeReader({
    * ciclo de renders sin fin.
    */
   const proporcionTipica = useMemo(() => {
-    const paginas = Object.keys(medidas);
-    return paginas.length > 0 ? medidas[Number(paginas[0])] : null;
+    // Una franja de créditos o un separador conserva su altura real, pero
+    // no debe comprimir el resto del capítulo a unos pocos píxeles.
+    return Object.values(medidas).find(m => m.factor >= 0.5) ?? PROPORCION_INICIAL;
   }, [medidas]);
 
   const posGuardadaInicial = useMemo(
@@ -305,7 +309,10 @@ export function CascadeReader({
 
   return (
     <div ref={containerRef} className="mx-auto flex max-w-3xl flex-col items-center" data-od-id="cascade-reader">
-      {pages.map((p, i) => (
+      {pages.map((p, i) => {
+        const medida = medidas[p.pageNumber] ??
+          (p.width > 0 && p.height > 0 ? proporcion(p.width, p.height) : proporcionTipica);
+        return (
         <div
           key={p.pageNumber}
           data-page={p.pageNumber}
@@ -313,19 +320,19 @@ export function CascadeReader({
             if (el) pageRefs.current.set(p.pageNumber, el);
             else pageRefs.current.delete(p.pageNumber);
           }}
-          className="relative w-full"
+          className="relative w-full shrink-0"
           style={{
             // el hueco que ocupa la página antes de cargar, para que el scroll
             // no salte. Vale la medida que ya reveló su imagen; si todavía no
             // cargó, la que informa la fuente; y si tampoco, la del capítulo.
-            aspectRatio:
-              medidas[p.pageNumber] ??
-              (p.width > 0 && p.height > 0
-                ? `${p.width} / ${p.height}`
-                : (proporcionTipica ?? PROPORCION_INICIAL)),
+            aspectRatio: medida.aspectRatio,
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* En Android las imágenes lejanas se desmontan. El separador flotante
+              reserva su alto incluso si WebView ignora aspect-ratio en un hueco
+              vacío. Sin ancho, no desplaza la imagen ni suma dos veces su alto. */}
+          {movil && <span aria-hidden="true" className="pointer-events-none float-left w-0"
+            style={{ paddingTop: `${medida.factor * 100}%` }} />}
           {(!movil || enPantalla.has(p.pageNumber) || Math.abs(p.pageNumber - visible) <= 1) && <ImagenFuente
             src={p.url}
             alt={`Página ${p.pageNumber}`}
@@ -351,7 +358,8 @@ export function CascadeReader({
             onError={(e) => retryThroughProxy(e.currentTarget)}
           />}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

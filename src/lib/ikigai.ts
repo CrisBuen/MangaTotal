@@ -23,6 +23,7 @@ import { isPlayStoreApp } from "./appVersion";
 import { recuperarIdIkigai } from "./referenciasLectura";
 import { cargarConCacheAndroid, guardarCacheAndroid } from "./androidCache";
 import { adultoDelEstadoIkigai, paginasDelEstadoIkigai } from "./ikigaiPaginas";
+import { esImagenIkigai } from "./imagenFuenteNativa";
 
 // visorikigai.gettocaboca.com quedó con error 526 (SSL de origen vencido) el 25/11/2026;
 // visualikigai.cmpunjabrashancard.pk responde 200 directo y ya está en los puentes nativos instalados.
@@ -574,13 +575,14 @@ export async function capituloIkigai(chapterId: string) {
     if (/^https?:\/\/.+\.(webp|jpg|jpeg|png)$/i.test(clave)) paginas.push(clave);
   }
 
-  // Los visores nuevos ya no pintan los bloques de imagen en el SSR. Sus
-  // datos públicos contienen la lista ordenada del capítulo exacto.
-  if (!paginas.length) {
-    for (const estado of Array.from(doc.querySelectorAll('script[type="qwik/json"]'))) {
-      const lista = paginasDelEstadoIkigai(estado.textContent ?? "", chapterId);
-      if (lista.length) { paginas.push(...lista); break; }
-    }
+  // El SSR puede pintar solo los primeros bloques. Usar la lista completa
+  // del mismo ID cuando esté disponible, sin concatenar respuestas ni portadas.
+  for (const estado of Array.from(doc.querySelectorAll('script[type="qwik/json"]'))) {
+    const lista = paginasDelEstadoIkigai(estado.textContent ?? "", chapterId);
+    if (!lista.length) continue;
+    const propias = paginas.filter(url => esImagenIkigai(url) && new URL(url).pathname.includes("/" + chapterId + "/"));
+    paginas.splice(0, paginas.length, ...(propias.length > lista.length ? propias : lista));
+    break;
   }
 
   return {

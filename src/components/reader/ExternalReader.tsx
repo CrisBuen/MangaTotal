@@ -50,6 +50,8 @@ export function ExternalReader({
   nextChapter,
   initialMode,
   initialPage = 1,
+  alternativa,
+  declaradas,
 }: {
   chapter: ExternalChapterInfo;
   seriesId: string | null;
@@ -59,10 +61,14 @@ export function ExternalReader({
   initialMode: ReadingMode;
   /** Página por la que iba la lectura, para retomarla donde quedó. */
   initialPage?: number;
+  alternativa?: string;
+  declaradas?: number;
 }) {
   const maxPage = Math.max(1, pages.length);
   const paginaSegura = Math.min(maxPage, Math.max(1, Math.trunc(initialPage || 1)));
   const progressKey = `cap:mangadex:${seriesId ?? "unknown"}:${chapter.id}`;
+  const [paginaGuardada] = useState(() => leerPosicionLector(progressKey)?.page ?? 0);
+  const protegerAvance = Math.max(initialPage, paginaGuardada) > pages.length;
 
   const [mode, setMode] = useState<ReadingMode>(initialMode);
   const [currentPage, setCurrentPage] = useState(paginaSegura);
@@ -201,6 +207,7 @@ export function ExternalReader({
     chapterId: chapter.id,
     chapterName: chapter.number ?? "",
     pageNumber: currentPage,
+    protegerAvance,
   });
 
   const backHref = seriesId ? `/externo/${seriesId}` : "/explorar";
@@ -265,7 +272,7 @@ export function ExternalReader({
             pages={pages}
             initialPage={cascadeInitialPage}
             onPageVisible={onPageChange}
-            progressKey={progressKey}
+            progressKey={protegerAvance ? undefined : progressKey}
           />
         ) : (
           <RtlReader
@@ -280,6 +287,10 @@ export function ExternalReader({
       {/* navegación entre capítulos: siempre a una versión legible */}
       <FinCapitulo
         actual={chapter.number}
+        revision={pages.length <= 3 || protegerAvance || alternativa || (declaradas ?? 0) > pages.length ? {
+          cantidad: pages.length, fuente: "MangaDex", original: "https://mangadex.org/chapter/" + chapter.id,
+          alternativa, otraVersion: true,
+        } : undefined}
         anterior={prevChapter && { href: `/leer-externo/${prevChapter.id}`, numero: prevChapter.number }}
         siguiente={nextChapter && { href: `/leer-externo/${nextChapter.id}`, numero: nextChapter.number }}
         volverHref={backHref}

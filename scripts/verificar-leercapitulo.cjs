@@ -26,6 +26,7 @@ const img = (i, url = `https://es1s11.t34798ndc.com/${i}.webp`) => `<img data-sr
 test('El visor nuevo valida índices y conserva el orden explícito', () => {
   const h = `<main id="lcPages">${img(1)}${img(0)}</main>`;
   assert.equal(codigo.paginasDelHtml(h)[0], 'https://es1s11.t34798ndc.com/0.webp');
+  assert.throws(() => codigo.paginasDelHtml(h + '<div id="lcPageCounter">1 / 36</div>'), /2 de 36/);
   for (const body of [img(0)+img(0), img(2), img(0, 'https://otro.test/0.webp'), '<img src="x">']) {
     assert.throws(() => codigo.paginasDelHtml(`<main id="lcPages">${body}</main>`));
   }
