@@ -77,6 +77,8 @@ async function probar() {
             if (!["en", "ja", "ko", "zh"].includes(idioma) || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
             window.procesadas++;
             if (intermedio) return { bloques: [
+              { x: 60, y: 325, w: 210, h: 110, texto: "You have leveled up!",
+                lineas: [[60,325,210,110,"#ffffff"]] },
               { x: 60, y: 100, w: 200, h: 135, texto: "Can you give me a hand?",
                 lineas: [[65,100,190,60,"#ffffff"],[95,175,140,60,"#ffffff"]] }
             ] };
@@ -247,6 +249,7 @@ async function probar() {
               throw error;
             });
             assert.equal(await frase.locator("rect").count(), 2);
+            await page.locator('[data-traduccion] button[aria-label*="Has subido de nivel"]').first().waitFor({ timeout: 5000 });
             console.log("Bergamot real:", await frase.getAttribute("aria-label"));
             await idioma.selectOption("");
             await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });

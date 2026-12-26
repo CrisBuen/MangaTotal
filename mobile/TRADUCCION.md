@@ -54,3 +54,16 @@ se dejan sin cubrir para preservar el dibujo.
 Para probar el motor real en Edge, configurar BERGAMOT_DIR con una carpeta que
 contenga vocab.bin, lex.bin y model.bin verificados con las huellas que figuran
 en ModeloLocal.java. La prueba sigue simulando la detección de texto de Android.
+
+## Diálogos desde el APK 1.9.29
+
+El OCR conserva la referencia al bloque y las líneas numéricas dentro del
+diálogo. En inglés se reparan apóstrofos y cortes sin guion solo para palabras
+conocidas. La caché del APK local usa dialogos-v4 para recalcular al leer.
+
+El lector aplica glosarioManga.ts al inglés original o intermedio antes de
+Bergamot. Las coincidencias completas se resuelven en el dispositivo. Las
+demás frases pasan por el modelo y se revisan según el texto de origen.
+El modo básico de ML Kit solo comparte las mejoras del OCR. Para comprobar
+el orden y las sustituciones, ejecutar desde la raíz
+`node --test scripts/verificar-glosario.cjs`.

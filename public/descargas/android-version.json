@@ -1,12 +1,13 @@
 {
-  "versionCode": 41,
-  "versionName": "1.9.28",
-  "date": "2026-12-19",
+  "versionCode": 42,
+  "versionName": "1.9.29",
+  "date": "2026-12-26",
   "apkUrl": "https://www.mangatotal.com/descargas/MangaTotal-android.apk",
-  "sha256": "77630F63BD61D2251C92CA2FAC239D598679A6D42776F6CE5DA75FA28E35498E",
+  "sha256": "7438C7B1CAFBC6A64973BB7EC8A13A028D886BB71033F4888D7A1496CB0F06E0",
   "sizeMb": 37.2,
   "changes": [
-    "La verificación se mantiene abierta si una página no se puede preparar en el lector."
+    "Mejor agrupación de diálogos y reparación de palabras cortadas en el lector.",
+    "Glosario local de manga y manhwa para las traducciones con Bergamot."
   ],
   "apkExternalUrl": "https://raw.githubusercontent.com/CrisBuen/MangaTotal/main/public/descargas/MangaTotal-android.apk"
 }

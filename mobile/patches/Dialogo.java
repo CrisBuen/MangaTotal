@@ -8,9 +8,15 @@ import java.util.Locale;
 final class Dialogo {
     final int x, y, w, h;
     final String texto;
+    final int bloque;
     final List<Dialogo> lineas = new ArrayList<>();
 
     Dialogo(int x, int y, int w, int h, String texto) {
+        this(x, y, w, h, texto, -1);
+    }
+
+    Dialogo(int x, int y, int w, int h, String texto, int bloque) {
+        this.bloque = bloque;
         this.x = x;
         this.y = y;
         this.w = w;
@@ -36,6 +42,37 @@ final class Dialogo {
         return t;
     }
 
+    private static final java.util.regex.Pattern CORTE = java.util.regex.Pattern.compile(
+        "(?i)\\b([a-z]+)[ \\t]*\\r?\\n[ \\t]*([a-z]+)\\b");
+    // Sin guion solo se reconstruyen palabras conocidas. «All right» y
+    // «a part», por ejemplo, pueden ser dos palabras perfectamente válidas.
+    private static final java.util.Set<String> PALABRAS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "awakening", "awakened", "ability", "abilities", "adventurer", "attack", "battle",
+        "believe", "charges", "cooldown", "damage", "dungeon", "equipment", "experience",
+        "inventory", "kidding", "level", "magic", "mana", "monster", "monsters", "necromancer",
+        "powerful", "reincarnated", "reincarnation", "regression", "summoning", "sword",
+        "system", "teleport", "tomorrow", "understand", "villain", "villainess", "whatever"));
+
+    static String ingles(String s) {
+        String t = s.replaceAll("[’‘ʼ]", "'").replaceAll("(?i)(?<=[a-z])\\s*'\\s*(?=(?:s|m|d|re|ve|ll|t)\\b)", "'")
+            .replaceAll("(?i)\\b(ca|do|does|did|is|are|was|were|have|has|had|could|would|should)\\s+(n)'?(t)\\b", "$1$2'$3")
+            .replaceAll("(?i)\\b(I)\\s+(M)\\b", "$1'$2");
+        java.util.regex.Matcher m = CORTE.matcher(t);
+        int desde = 0;
+        StringBuilder r = new StringBuilder();
+        while (m.find(desde)) {
+            String palabra = m.group(1) + m.group(2);
+            if (PALABRAS.contains(palabra.toLowerCase(Locale.ROOT))) {
+                r.append(t, desde, m.start()).append(palabra);
+                desde = m.end();
+            } else {
+                r.append(t, desde, m.start(2));
+                desde = m.start(2);
+            }
+        }
+        return r.append(t.substring(desde)).toString();
+    }
+
     private boolean continua(Dialogo b, boolean vertical) {
         int dx = Math.min(x + w, b.x + b.w) - Math.max(x, b.x);
         int dy = Math.min(y + h, b.y + b.h) - Math.max(y, b.y);
@@ -45,8 +82,12 @@ final class Dialogo {
                 dy >= 0.75 * Math.max(h, b.h) && h > 2 * w && b.h > 2 * b.w;
         }
         // La coincidencia del centro impide unir diálogos de viñetas contiguas.
-        return dy <= 0.22 * Math.min(h, b.h) && -dy <= 0.65 * Math.min(h, b.h) &&
-            dx >= 0.8 * Math.min(w, b.w) && Math.abs(2*x+w-2*b.x-b.w) < 0.45 * Math.max(w,b.w) &&
+        boolean mismo = bloque >= 0 && bloque == b.bloque;
+        boolean corte = texto.endsWith("-") || texto.endsWith("\u00ad");
+        boolean centrado = Math.abs(2*x+w-2*b.x-b.w) < (mismo ? 0.7 : 0.55) * Math.max(w,b.w);
+        boolean alineado = mismo && Math.abs(x-b.x) < 0.55 * Math.min(h,b.h);
+        return dy <= 0.32 * Math.min(h, b.h) && -dy <= (mismo || corte ? 0.95 : 0.65) * Math.min(h, b.h) &&
+            dx >= 0.72 * Math.min(w, b.w) && (centrado || alineado) &&
             Math.max(h,b.h) <= 1.9 * Math.min(h,b.h) && !texto.trim().matches("(?s).*[.!?。！？]$");
     }
 
@@ -80,7 +121,9 @@ final class Dialogo {
                     abajo = Math.max(abajo, d.y+d.h);
                     prev = d;
                 }
-                Dialogo grupo = new Dialogo(izq, arriba, der-izq, abajo-arriba, normalizar(s.toString()));
+                String unido = "en".equals(idioma) ? ingles(s.toString()) : s.toString();
+                if (unido.codePoints().noneMatch(Character::isLetter)) continue;
+                Dialogo grupo = new Dialogo(izq, arriba, der-izq, abajo-arriba, normalizar(unido));
                 grupo.lineas.addAll(unidas);
                 salida.add(grupo);
             }

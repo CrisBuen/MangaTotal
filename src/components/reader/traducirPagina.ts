@@ -1,5 +1,6 @@
 import { cargarImagenNativa, esImagenNativaSoportada } from "@/lib/imagenFuenteNativa";
 import { installedVersionCode } from "@/lib/appVersion";
+import { traducirDialogos } from "./glosarioManga";
 
 export type Bloque = { x: number; y: number; w: number; h: number; texto: string;
   lineas?: [number, number, number, number, string][] };
@@ -75,7 +76,7 @@ export function franjas(img: HTMLImageElement) {
 // el blob temporal o la numeración. Nunca guardar la imagen ni el original.
 async function clave(blob: Blob, idioma: string) {
   const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  const version = installedVersionCode() >= 39 ? "dialogos-v3/" : installedVersionCode() >= 38 ? "dialogos-v2/" : "";
+  const version = installedVersionCode() >= 42 ? "dialogos-v4/" : installedVersionCode() >= 39 ? "dialogos-v3/" : installedVersionCode() >= 38 ? "dialogos-v2/" : "";
   return location.origin + "/__ocr__/" + version + idioma + "/" +
     Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -115,11 +116,10 @@ export async function traducir(f: Franja, idioma: string, cuenta: number, signal
   const { bloques, parcial } = await motor()!.procesar({ idioma, imagen, intermedio: !!alternativo });
   signal.throwIfAborted();
   if (alternativo && bloques.length) {
-    const frases = await alternativo(bloques.map(b => b.texto));
+    const frases = await traducirDialogos(bloques.map(b => b.texto), alternativo);
     signal.throwIfAborted();
     bloques.forEach((b, i) => {
-      const frase = frases[i];
-      b.texto = frase.endsWith("?") && !frase.includes("¿") ? "¿" + frase : frase;
+      b.texto = frases[i];
     });
   }
   if (cache && bloques.length && !parcial) {

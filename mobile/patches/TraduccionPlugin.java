@@ -201,16 +201,18 @@ public class TraduccionPlugin extends Plugin {
                 Text texto = Tasks.await(detector.process(InputImage.fromBitmap(bitmap, 0)), 30, TimeUnit.SECONDS);
                 JSArray bloques = new JSArray();
                 List<Dialogo> partes = new ArrayList<>();
+                int indiceBloque = 0;
                 for (Text.TextBlock bloque : texto.getTextBlocks()) {
+                    indiceBloque++;
                     // Un bloque puede abarcar varios globos. Conservar la geometría
                     // de cada renglón, incluso cuando forman una sola frase.
                     for (Text.Line linea : bloque.getLines()) {
                         Rect r = linea.getBoundingBox();
                         String original = linea.getText().trim();
-                        if (r == null || r.isEmpty() || original.codePoints().noneMatch(Character::isLetter)) continue;
+                        if (r == null || r.isEmpty() || original.codePoints().noneMatch(Character::isLetterOrDigit)) continue;
                         float sx = (float) ancho / bitmap.getWidth(), sy = (float) alto / bitmap.getHeight();
                         partes.add(new Dialogo(Math.round(r.left*sx), Math.round(r.top*sy),
-                            Math.round(r.width()*sx), Math.round(r.height()*sy), original));
+                            Math.round(r.width()*sx), Math.round(r.height()*sy), original, indiceBloque));
                     }
                 }
                 boolean parcial = false;

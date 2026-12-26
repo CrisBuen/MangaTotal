@@ -24,6 +24,23 @@ public class PruebaDialogo {
         comprobar(globo.get(0).lineas.size() == 3 && globo.get(0).lineas.get(0).w == 45, "Fondo por línea");
         comprobar(Dialogo.normalizar("A trans-\nlation.").equals("A translation."), "Guion de final de línea");
         comprobar(Dialogo.normalizar("One-way ticket").equals("One-way ticket"), "Guion interior");
+        List<Dialogo> cargos = Dialogo.agrupar(Arrays.asList(
+            new Dialogo(10, 0, 125, 20, "I ' M GONNA PRESS", 1),
+            new Dialogo(10, 34, 55, 20, "CHAR", 1),
+            new Dialogo(10, 58, 130, 20, "GES AGAINST", 1),
+            new Dialogo(15, 84, 110, 20, "ALL OF YOU!", 1),
+            new Dialogo(160, 33, 50, 20, "WAIT!", 2)), "en");
+        comprobar(cargos.size() == 2 && cargos.get(0).texto.equals("I'm gonna press charges against all of you!"),
+            "Recuperar la frase sin absorber el globo vecino");
+        comprobar(Dialogo.ingles("ALL\nRIGHT\nDUN\nGEON").equals("ALL\nRIGHT\nDUNGEON"), "Corte sin guion");
+        comprobar(Dialogo.ingles("DON ’ T").equals("DON'T"), "Apóstrofo separado");
+        comprobar(Dialogo.ingles("I M HERE").equals("I'M HERE"), "Apóstrofo perdido");
+        List<Dialogo> nivel = Dialogo.agrupar(Arrays.asList(
+            new Dialogo(10, 0, 90, 20, "YOU GAINED", 1),
+            new Dialogo(40, 24, 30, 20, "300", 1),
+            new Dialogo(40, 47, 30, 20, "XP!", 1),
+            new Dialogo(10, 150, 40, 20, "123", 2)), "en");
+        comprobar(nivel.size() == 1 && nivel.get(0).texto.equals("You gained 300 xp!"), "Cantidad entre líneas");
         comprobar(Dialogo.normalizar("你好\n世界").equals("你好世界"), "Chino sin espacios");
         comprobar(Dialogo.normalizar("안녕\n하세요").equals("안녕 하세요"), "Coreano");
         List<Dialogo> columnas = Dialogo.agrupar(Arrays.asList(
