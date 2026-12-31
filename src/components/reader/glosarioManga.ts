@@ -1,6 +1,10 @@
 // Las palabras ambiguas solo se sustituyen en mensajes completos. Por ejemplo,
 // «rank» puede referirse al rango de un cazador o a una posición en una lista.
 const mensajes = new Map(Object.entries({
+  "grandpa": "Abuelo",
+  "we're here": "Ya llegamos",
+  "grandpa we're here": "Abuelo, ya llegamos",
+  "grandpa, we're here": "Abuelo, ya llegamos",
   "level up": "Subida de nivel",
   "you have leveled up": "Has subido de nivel",
   "you leveled up": "Has subido de nivel",

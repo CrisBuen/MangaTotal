@@ -67,3 +67,12 @@ demás frases pasan por el modelo y se revisan según el texto de origen.
 El modo básico de ML Kit solo comparte las mejoras del OCR. Para comprobar
 el orden y las sustituciones, ejecutar desde la raíz
 `node --test scripts/verificar-glosario.cjs`.
+
+## Letras pequeñas desde el APK 1.9.30
+
+Cuando ML Kit reconoce letras diminutas, se amplían hasta tres zonas en una
+sola imagen temporal de 480 × 1344 como máximo. Si no detectó ninguna línea,
+se buscan trazos sobre fondo claro. Solo se incorporan líneas nuevas.
+El segundo intento es opcional y puede sumar tiempo en la primera lectura.
+La caché dialogos-v5 separa los resultados del APK anterior. Al repetir una
+franja ya traducida, el lector consulta la caché antes de iniciar Bergamot.

@@ -44,10 +44,12 @@ function Texto({ capa, idioma }: { capa: Capa; idioma: string }) {
           {ajuste ? <svg aria-hidden="true" width="100%" height="100%" className="block"
             viewBox={`0 0 ${w} ${h}`} fill="#111" fontFamily="sans-serif" fontWeight="600" fontSize={ajuste.tam}
             stroke="white" strokeWidth={ajuste.tam * 0.34} strokeLinejoin="round" paintOrder="stroke fill">
-            {b.partes.flatMap(p => p.lineas ?? []).map(([x, top, anchoLinea, altoLinea, color], j) =>
-              color && <rect key={"linea" + j} stroke="none" fill={color}
-                x={(x - b.x - 1) * escalaX} y={(top - b.y - 1) * escalaY}
-                width={(anchoLinea + 2) * escalaX} height={(altoLinea + 2) * escalaY} rx="1" />)}
+            {b.partes.flatMap(p => p.lineas ?? []).map(([x, top, anchoLinea, altoLinea, color], j) => {
+              const margen = Math.min(3, Math.max(1, Math.floor(altoLinea / 8)));
+              return color && <rect key={"linea" + j} stroke="none" fill={color}
+                x={(x - b.x - margen) * escalaX} y={(top - b.y - margen) * escalaY}
+                width={(anchoLinea + 2*margen) * escalaX} height={(altoLinea + 2*margen) * escalaY} rx="1" />;
+            })}
             {ajuste.lineas.map((linea, n) => <text key={n} x={w / 2} textAnchor="middle"
               y={h / 2 + (n - (ajuste.lineas.length - 1) / 2) * ajuste.tam * 1.12 + ajuste.tam * 0.34}>
               {linea}
@@ -90,8 +92,26 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
     if (!disponible || !idioma) return;
     const control = new AbortController();
     const { signal } = control;
-    let alternativo: Awaited<ReturnType<typeof iniciarBergamot>> | undefined;
-    let preparar = compatible && mejorado;
+    let bergamot: Awaited<ReturnType<typeof iniciarBergamot>> | undefined;
+    let usarBergamot = compatible && mejorado;
+    // Una página en caché o resuelta con el glosario no necesita abrir el modelo.
+    async function alternativo(frases: string[]) {
+      try {
+        if (!bergamot) {
+          avisar("Preparando Bergamot en el dispositivo…");
+          const { directorio } = await motor()!.modelo!();
+          signal.throwIfAborted();
+          bergamot = await iniciarBergamot(directorio, signal);
+        }
+        return await bergamot(frases);
+      } catch (error) {
+        if (!signal.aborted) {
+          usarBergamot = false;
+          avisarRespaldo(true);
+        }
+        throw error;
+      }
+    }
     const proximas = new Set<HTMLImageElement>();
     let hechas: Capa[] = [];
     let ocupado = false;
@@ -100,9 +120,12 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
 
     // El lector decide qué páginas cargar. No se fuerza la precarga de imágenes.
     function programar() {
-      if (signal.aborted || document.hidden || ocupado) return;
-      window.clearTimeout(temporizador);
-      temporizador = window.setTimeout(procesar, 100);
+      if (signal.aborted || document.hidden || ocupado || temporizador) return;
+      // El desplazamiento continuo no debe posponer indefinidamente el OCR.
+      temporizador = requestAnimationFrame(() => {
+        temporizador = 0;
+        void procesar();
+      });
     }
     async function procesar() {
       if (document.hidden || signal.aborted || ocupado) return;
@@ -128,19 +151,7 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
       const f = siguiente.f;
       avisar("Preparando modelos y traducción…");
       try {
-        if (preparar) {
-          preparar = false;
-          avisar("Preparando Bergamot en el dispositivo…");
-          try {
-            const { directorio } = await motor()!.modelo!();
-            signal.throwIfAborted();
-            alternativo = await iniciarBergamot(directorio, signal);
-          } catch {
-            if (signal.aborted) return;
-            avisarRespaldo(true);
-          }
-        }
-        const bloques = await traducir(f, idioma, cuenta, signal, alternativo);
+        const bloques = await traducir(f, idioma, cuenta, signal, usarBergamot ? alternativo : undefined);
         if (signal.aborted) return;
         fallos.delete(f);
         if (f.img.isConnected && f.img.currentSrc === f.src) {
@@ -150,10 +161,6 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
         avisar(bloques.length ? "Tocá un texto para ver el original y ampliar las traducciones pequeñas." : "Sin texto traducible en la última franja.");
       } catch (err) {
         if (signal.aborted) return;
-        if (alternativo) {
-          alternativo = undefined;
-          avisarRespaldo(true);
-        }
         // Un error en una imagen no debe detener el resto del capítulo.
         const intentos = (fallos.get(f) ?? 0) + 1;
         fallos.set(f, intentos);
@@ -196,7 +203,7 @@ export default function TraductorLocal({ cuenta }: { cuenta: number }) {
       control.abort();
       visor.disconnect();
       cambios.disconnect();
-      clearTimeout(temporizador);
+      cancelAnimationFrame(temporizador);
       void motor()?.liberar().catch(() => {});
     };
   }, [cuenta, disponible, idioma, intento, mejorado, compatible]);

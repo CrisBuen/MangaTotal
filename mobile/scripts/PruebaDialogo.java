@@ -35,6 +35,15 @@ public class PruebaDialogo {
         comprobar(Dialogo.ingles("ALL\nRIGHT\nDUN\nGEON").equals("ALL\nRIGHT\nDUNGEON"), "Corte sin guion");
         comprobar(Dialogo.ingles("DON ’ T").equals("DON'T"), "Apóstrofo separado");
         comprobar(Dialogo.ingles("I M HERE").equals("I'M HERE"), "Apóstrofo perdido");
+        List<Dialogo> llegada = Dialogo.agrupar(Arrays.asList(
+            new Dialogo(20, 20, 92, 16, "PEEPAAW", 1),
+            new Dialogo(25, 40, 80, 16, "WE´RE", 1),
+            new Dialogo(21, 75, 90, 25, "HERE!", 2)), "en");
+        comprobar(llegada.size()==1 && llegada.get(0).texto.equals("Grandpa we're here!"), "Apodo y final enfatizado");
+        comprobar(!Dialogo.nuevaLinea(llegada.get(0).lineas, new Dialogo(23, 76, 50, 23, "HERE")), "Sin duplicar OCR");
+        comprobar(Dialogo.nuevaLinea(llegada.get(0).lineas, new Dialogo(23, 101, 50, 23, "HELLO")), "Línea omitida");
+        String visita = "EVERY\nYEAR, SAK\nLOOKS\nFORWARD\nTO VISIT-\nING MY\nHOUSE\nUP HERE\nIN THE\nMOUN-\nTAINS.";
+        comprobar(Dialogo.normalizar(Dialogo.ingles(visita)).equals("Every year, sak looks forward to visiting my house up here in the mountains."), "Globo estrecho con dos cortes");
         List<Dialogo> nivel = Dialogo.agrupar(Arrays.asList(
             new Dialogo(10, 0, 90, 20, "YOU GAINED", 1),
             new Dialogo(40, 24, 30, 20, "300", 1),

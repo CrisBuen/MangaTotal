@@ -2,6 +2,8 @@ package app.mangatotal.android;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
@@ -64,13 +66,99 @@ public class TraduccionPlugin extends Plugin {
             colores[4*i+3] = foto.getPixel(x1, y);
         }
         java.util.Arrays.sort(colores);
-        int c = colores[24], iguales = 0;
+        int c = colores[24], iguales = 0, claros = 0;
         for (int color : colores) {
+            if ((color & 255) >= 226 && ((color >> 8) & 255) >= 226 && ((color >> 16) & 255) >= 226) claros++;
             int diferencia = 0;
             for (int k=0; k<24; k+=8) diferencia += Math.abs(((color>>k)&255)-((c>>k)&255));
             if (diferencia < 65) iguales++;
         }
-        return iguales >= 26 ? String.format(Locale.ROOT, "#%06x", c & 0xffffff) : "";
+        if (iguales >= 26) return String.format(Locale.ROOT, "#%06x", c & 0xffffff);
+        // En letra pequeña el borde suele tocar tinta. Confirmar que el
+        // interior sea papel claro antes de cubrir los restos de la línea.
+        if (claros >= 18) {
+            int blancos = 0;
+            for (int j=1; j<=6; j++) for (int i=1; i<=10; i++) {
+                int pixel = foto.getPixel(x0+(x1-x0)*i/11, y0+(y1-y0)*j/7);
+                if (Math.min(pixel & 255, Math.min((pixel>>8)&255, (pixel>>16)&255)) >= 225) blancos++;
+            }
+            if (blancos >= 37) return "#ffffff";
+        }
+        return "";
+    }
+
+    // Hasta tres recortes de letras pequeñas en una única petición local.
+    // No ampliar la tira entera ni repetir el OCR si la letra ya es grande.
+    private void recuperar(Bitmap foto, List<Dialogo> partes, int ancho, int alto) throws Exception {
+        int w = foto.getWidth(), h = foto.getHeight();
+        float sx = (float) w / ancho, sy = (float) h / alto;
+        List<Rect> zonas = new ArrayList<>();
+        for (Dialogo d : partes) {
+            if (d.h * sy > 17 || d.h * sy < 5 || d.w * sx > 186 || d.texto.length() < 2) continue;
+            int x = Math.round((d.x + d.w / 2f) * sx), y = Math.round((d.y + d.h / 2f) * sy);
+            boolean cubierta = false;
+            for (Rect z : zonas) if (z.contains(x,y)) cubierta = true;
+            if (cubierta) continue;
+            int izq = Math.max(0, Math.min(w-224, x-112)), arriba = Math.max(0, Math.min(h-208, y-76));
+            zonas.add(new Rect(izq, arriba, Math.min(w, izq+224), Math.min(h, arriba+208)));
+            if (zonas.size() == 3) break;
+        }
+        // Cuando el OCR no encontró ni una línea, buscar varios renglones
+        // de tinta fina sobre papel claro sin ampliar toda la página.
+        if (partes.isEmpty()) {
+            int[] fila = new int[w];
+            int[] marcas = new int[(w+63)/64];
+            for (int y=0; y<h && zonas.size()<3; y+=4) {
+                foto.getPixels(fila,0,w,0,y,w,1);
+                for (int x=0; x+64<=w && zonas.size()<3; x+=64) {
+                    int claros=0, trazos=0;
+                    boolean tinta=false;
+                    for (int j=x; j<x+64; j++) {
+                        int luz = (fila[j]>>8)&255;
+                        if (luz>220) claros++;
+                        if (luz<120 && !tinta) trazos++;
+                        tinta = luz<120;
+                    }
+                    int k = x/64;
+                    if (claros>=37 && trazos>=5) marcas[k]++;
+                    else marcas[k] = Math.max(0, marcas[k]-1);
+                    if (marcas[k]<4) continue;
+                    marcas[k]=0;
+                    boolean cubierta = false;
+                    for (Rect z : zonas) if (z.contains(x+32,y)) cubierta = true;
+                    if (cubierta) continue;
+                    int izq=Math.max(0,Math.min(w-224,x-80)), arriba=Math.max(0,Math.min(h-208,y-72));
+                    zonas.add(new Rect(izq,arriba,Math.min(w,izq+224),Math.min(h,arriba+208)));
+                }
+            }
+        }
+        if (zonas.isEmpty()) return;
+        Bitmap muestra = Bitmap.createBitmap(480, 448*zonas.size(), Bitmap.Config.ARGB_8888);
+        try {
+            Canvas lienzo = new Canvas(muestra);
+            lienzo.drawColor(0xffffffff);
+            Paint pincel = new Paint(Paint.FILTER_BITMAP_FLAG);
+            for (int i=0; i<zonas.size(); i++) {
+                Rect z = zonas.get(i);
+                int y = i*448+16;
+                lienzo.drawBitmap(foto, z, new Rect(16,y,16+2*z.width(),y+2*z.height()), pincel);
+            }
+            Text texto = Tasks.await(detector.process(InputImage.fromBitmap(muestra,0)), 30, TimeUnit.SECONDS);
+            for (Text.TextBlock bloque : texto.getTextBlocks()) for (Text.Line linea : bloque.getLines()) {
+                Rect r = linea.getBoundingBox();
+                String s = linea.getText().trim();
+                if (r == null || r.isEmpty() || s.codePoints().noneMatch(Character::isLetter)) continue;
+                int i = r.centerY()/448;
+                if (i < 0 || i >= zonas.size()) continue;
+                Rect z = zonas.get(i);
+                int a = r.left-16, b = r.top-16-448*i;
+                // Ignorar palabras recortadas por los bordes artificiales.
+                if (a < 2 || b < 2 || a+r.width() > 2*z.width()-2 || b+r.height() > 2*z.height()-2) continue;
+                Dialogo d = new Dialogo(Math.round((z.left+a/2f)/sx), Math.round((z.top+b/2f)/sy),
+                    Math.round(r.width()/(2*sx)), Math.round(r.height()/(2*sy)), s);
+                if (d.w > 0 && d.h > 0 && Dialogo.nuevaLinea(partes, d)) partes.add(d);
+            }
+        } finally { muestra.recycle(); }
     }
 
     @PluginMethod
@@ -216,6 +304,8 @@ public class TraduccionPlugin extends Plugin {
                     }
                 }
                 boolean parcial = false;
+                try { recuperar(bitmap, partes, ancho, alto); }
+                catch (Exception falloAmpliacion) { parcial = true; }
                 for (Dialogo d : Dialogo.agrupar(partes, idioma)) {
                     try {
                         String resultado = traducir(d.texto);
@@ -229,10 +319,14 @@ public class TraduccionPlugin extends Plugin {
                             lineas.put(zona);
                         }
                         b.put("lineas", lineas);
-                        b.put("x", d.x);
-                        b.put("y", d.y);
-                        b.put("w", d.w);
-                        b.put("h", d.h);
+                        // El SVG recorta al límite del grupo. Dejar sitio para
+                        // borrar también el contorno de la tinta de los extremos.
+                        int margen = Math.min(3, Math.max(1, d.h / d.lineas.size() / 8));
+                        int x = Math.max(0, d.x-margen), y = Math.max(0, d.y-margen);
+                        b.put("x", x);
+                        b.put("y", y);
+                        b.put("w", Math.min(ancho, d.x+d.w+margen)-x);
+                        b.put("h", Math.min(alto, d.y+d.h+margen)-y);
                         b.put("texto", resultado);
                         bloques.put(b);
                     } catch (Exception falloBloque) {

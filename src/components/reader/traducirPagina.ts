@@ -21,6 +21,8 @@ export type Franja = {
 };
 
 const medidas = new WeakMap<HTMLImageElement, Franja[]>();
+const hashes = new WeakMap<Franja, string>();
+const escrituras = new Map<number, number>();
 
 // En tiras largas, buscar una separación de viñetas cerca del corte. Se
 // muestrea una miniatura una sola vez, sin guardar la imagen del capítulo.
@@ -74,15 +76,23 @@ export function franjas(img: HTMLImageElement) {
 
 // El hash de píxeles evita mezclar páginas aunque cambien la URL firmada,
 // el blob temporal o la numeración. Nunca guardar la imagen ni el original.
-async function clave(blob: Blob, idioma: string) {
+async function hashRecorte(blob: Blob) {
   const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  const version = installedVersionCode() >= 42 ? "dialogos-v4/" : installedVersionCode() >= 39 ? "dialogos-v3/" : installedVersionCode() >= 38 ? "dialogos-v2/" : "";
-  return location.origin + "/__ocr__/" + version + idioma + "/" +
-    Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function traducir(f: Franja, idioma: string, cuenta: number, signal: AbortSignal,
   alternativo?: (frases: string[]) => Promise<string[]>) {
+  const codigo = installedVersionCode();
+  const version = codigo >= 43 ? "dialogos-v5/" : codigo >= 42 ? "dialogos-v4/" : codigo >= 39 ? "dialogos-v3/" : codigo >= 38 ? "dialogos-v2/" : "";
+  const prefijo = location.origin + "/__ocr__/" + version + (alternativo ? "bergamot-" : "") + idioma + "/";
+  const cache = await window.caches?.open(nombreCache(cuenta)).catch(() => undefined);
+  const anterior = hashes.get(f);
+  if (anterior) {
+    const hit = await cache?.match(prefijo + anterior).catch(() => undefined);
+    if (hit) return await hit.json() as Bloque[];
+  }
+  signal.throwIfAborted();
   const lienzo = document.createElement("canvas");
   lienzo.width = f.ancho;
   lienzo.height = f.alto;
@@ -102,9 +112,10 @@ export async function traducir(f: Franja, idioma: string, cuenta: number, signal
     lienzo.toBlob(b => b ? ok(b) : fallo(new Error("No se pudo leer la página.")), "image/jpeg", 0.9)
   );
   lienzo.width = 0;
-  const url = await clave(blob, alternativo ? "bergamot-" + idioma : idioma);
-  const cache = await window.caches?.open(nombreCache(cuenta)).catch(() => undefined);
-  const previa = await cache?.match(url).catch(() => undefined);
+  const hash = await hashRecorte(blob);
+  hashes.set(f, hash);
+  const url = prefijo + hash;
+  const previa = anterior === hash ? undefined : await cache?.match(url).catch(() => undefined);
   if (previa) return await previa.json() as Bloque[];
   const imagen = await new Promise<string>((ok, fallo) => {
     const lector = new FileReader();
@@ -128,8 +139,12 @@ export async function traducir(f: Franja, idioma: string, cuenta: number, signal
       if (json.length <= 32000) {
         await cache.put(url, new Response(json));
         // Recortar por lotes para limitar espacio y operaciones de disco.
-        const entradas = await cache.keys();
-        if (entradas.length > 800) await Promise.all(entradas.slice(0, 80).map(k => cache.delete(k)));
+        const n = escrituras.get(cuenta) ?? 0;
+        escrituras.set(cuenta, (n + 1) % 32);
+        if (n === 0) {
+          const entradas = await cache.keys();
+          if (entradas.length > 768) await Promise.all(entradas.slice(0, 80).map(k => cache.delete(k)));
+        }
       }
     } catch { /* Sin espacio sigue funcionando para la página en pantalla. */ }
   }

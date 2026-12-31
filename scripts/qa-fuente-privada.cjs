@@ -77,6 +77,8 @@ async function probar() {
             if (!["en", "ja", "ko", "zh"].includes(idioma) || !imagen.startsWith("/9j/")) throw Error("Recorte no válido");
             window.procesadas++;
             if (intermedio) return { bloques: [
+              { x: 320, y: 120, w: 120, h: 100, texto: "Grandpa we're here!",
+                lineas: [[325,125,110,22,"#ffffff"],[332,150,90,22,"#ffffff"],[330,185,100,30,"#ffffff"]] },
               { x: 60, y: 325, w: 210, h: 110, texto: "You have leveled up!",
                 lineas: [[60,325,210,110,"#ffffff"]] },
               { x: 60, y: 100, w: 200, h: 135, texto: "Can you give me a hand?",
@@ -97,7 +99,11 @@ async function probar() {
         } } };
         if (real) {
           window.Capacitor.convertFileSrc = p => location.origin + "/_capacitor_file_" + p;
-          window.Capacitor.Plugins.Traduccion.modelo = async () => ({ directorio: "/prueba" });
+          window.modelos = 0;
+          window.Capacitor.Plugins.Traduccion.modelo = async () => {
+            window.modelos++;
+            return { directorio: "/prueba" };
+          };
         }
       }, real);
       let solicitudes = 0;
@@ -251,6 +257,15 @@ async function probar() {
             assert.equal(await frase.locator("rect").count(), 2);
             await page.locator('[data-traduccion] button[aria-label*="Has subido de nivel"]').first().waitFor({ timeout: 5000 });
             console.log("Bergamot real:", await frase.getAttribute("aria-label"));
+            const llegada = page.locator('[data-traduccion] button[aria-label="¡Abuelo, ya llegamos!"]').first();
+            assert.equal(await llegada.locator("rect").count(), 3);
+            await idioma.selectOption("");
+            await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
+            const inicioCache = performance.now();
+            await idioma.selectOption("en");
+            await llegada.waitFor({ timeout: 5000 });
+            assert.deepEqual(await page.evaluate(() => [window.procesadas, window.modelos]), [1, 1]);
+            console.log("Reapertura en Edge sin repetir OCR ni modelo (ms)", Math.round(performance.now() - inicioCache));
             await idioma.selectOption("");
             await page.locator("[data-traduccion]").first().waitFor({ state: "detached" });
             await page.getByLabel("Usar Bergamot").uncheck();

@@ -54,7 +54,9 @@ final class Dialogo {
         "system", "teleport", "tomorrow", "understand", "villain", "villainess", "whatever"));
 
     static String ingles(String s) {
-        String t = s.replaceAll("[’‘ʼ]", "'").replaceAll("(?i)(?<=[a-z])\\s*'\\s*(?=(?:s|m|d|re|ve|ll|t)\\b)", "'")
+        String t = s.replaceAll("[’‘ʼ´\u0060]", "'").replaceAll("(?i)(?<=[a-z])\\s*'\\s*(?=(?:s|m|d|re|ve|ll|t)\\b)", "'")
+            .replaceAll("(?i)\\b(we|you|they)\\s+(re)\\b(?!-)", "$1'$2")
+            .replaceAll("(?i)\\bpe+p+a+w+\\b", s.equals(s.toUpperCase(Locale.ROOT)) ? "GRANDPA" : "Grandpa")
             .replaceAll("(?i)\\b(ca|do|does|did|is|are|was|were|have|has|had|could|would|should)\\s+(n)'?(t)\\b", "$1$2'$3")
             .replaceAll("(?i)\\b(I)\\s+(M)\\b", "$1'$2");
         java.util.regex.Matcher m = CORTE.matcher(t);
@@ -86,9 +88,24 @@ final class Dialogo {
         boolean corte = texto.endsWith("-") || texto.endsWith("\u00ad");
         boolean centrado = Math.abs(2*x+w-2*b.x-b.w) < (mismo ? 0.7 : 0.55) * Math.max(w,b.w);
         boolean alineado = mismo && Math.abs(x-b.x) < 0.55 * Math.min(h,b.h);
-        return dy <= 0.32 * Math.min(h, b.h) && -dy <= (mismo || corte ? 0.95 : 0.65) * Math.min(h, b.h) &&
+        if (dx <= 0 || -dy > 1.45 * Math.min(h, b.h)) return false;
+        // Una contracción o un guion no cierran la frase aunque el OCR
+        // separe la última palabra enfatizada en un bloque más grande.
+        boolean pendiente = corte || texto.matches("(?is).*\\b(?:we|you|they)\\s*['’´]?\\s*re\\s*$");
+        return dy <= 0.32 * Math.min(h, b.h) && -dy <= (pendiente && centrado ? 1.45 : mismo ? 0.95 : 0.65) * Math.min(h, b.h) &&
             dx >= 0.72 * Math.min(w, b.w) && (centrado || alineado) &&
-            Math.max(h,b.h) <= 1.9 * Math.min(h,b.h) && !texto.trim().matches("(?s).*[.!?。！？]$");
+            Math.max(h,b.h) <= (pendiente ? 2.4 : 1.9) * Math.min(h,b.h) && !texto.trim().matches("(?s).*[.!?。！？]$");
+    }
+
+    // Una segunda lectura ampliada puede repetir una línea completa o solo
+    // algunas palabras. No volver a traducir ni pintar encima de la primera.
+    static boolean nuevaLinea(List<Dialogo> anteriores, Dialogo nueva) {
+        for (Dialogo d : anteriores) {
+            int dx = Math.min(d.x+d.w, nueva.x+nueva.w) - Math.max(d.x, nueva.x);
+            int dy = Math.min(d.y+d.h, nueva.y+nueva.h) - Math.max(d.y, nueva.y);
+            if (dx >= 0.35 * Math.min(d.w, nueva.w) && dy >= 0.45 * Math.min(d.h, nueva.h)) return false;
+        }
+        return true;
     }
 
     static List<Dialogo> agrupar(List<Dialogo> partes, String idioma) {
